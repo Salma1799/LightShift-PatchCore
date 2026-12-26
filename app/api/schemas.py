@@ -10,7 +10,7 @@ class PredictResponse(BaseModel):
     method: str
     score: float = Field(description="Score d'anomalie image (plus haut = plus suspect)")
     threshold: float = Field(description="Seuil utilisé pour la décision")
-    threshold_source: Literal["default", "calibrated"]
+    threshold_source: Literal["default", "auto", "calibrated"]
     decision: Literal["normal", "anomaly"]
     anomaly_map: str = Field(description="Carte de chaleur superposée à l'image, PNG en base64")
     processed_image: Optional[str] = Field(
@@ -56,13 +56,15 @@ class DriftPoint(BaseModel):
     shift: Optional[str] = Field(None, description="None = lumière normale")
     severity: Optional[int] = None
     score: float
+    threshold: Optional[float] = Field(None, description="Limite utilisée pour CET éclairage")
+    ratio: Optional[float] = Field(None, description="score / limite : au-dessus de 1, alerte")
     alert: bool = Field(description="True si le score dépasse la limite de la méthode")
 
 
 class DriftSeries(BaseModel):
     method: str
-    threshold: float
-    threshold_source: Literal["default", "calibrated"]
+    threshold: Optional[float] = Field(None, description="Limite sous l'éclairage d'origine")
+    threshold_source: Literal["default", "auto", "calibrated"]
     points: list[DriftPoint]
     error: Optional[str] = Field(None, description="Renseigné si la méthode n'est pas disponible")
 

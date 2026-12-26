@@ -40,11 +40,31 @@ Ouvrir ensuite :
 | Cabine | Déposer une photo, ou essayer une pièce saine ou abîmée générée. Le curseur « Zones suspectes » règle l'affichage du rouge |
 | Lumière de l'atelier | 6 lumières (normale, plus sombre, contraste faible, gamma, jaune, ombre) × 3 intensités. Ce sont les mêmes transformations que celles du membre 1 |
 | Étiquette de verdict | « Conforme » ou « Défaut détecté », avec une phrase simple, une jauge score/limite et un conseil quand la lumière trompe le modèle |
-| Méthode | Modèle d'origine ou LightShift pour le verdict principal |
-| Les deux méthodes sur la même pièce | **Comparaison côte à côte** : même photo, même lumière, PatchCore d'origine à gauche, LightShift à droite |
-| Comment le score dérive avec la lumière | **Vue de dérive** : score de la pièce sous les 15 lumières, pour les deux méthodes, avec la limite. Survol pour les valeurs, tableau dans « Voir les valeurs » |
+| Méthode | Modèle d'origine, B3 (même modèle, limite recalculée pour la lumière courante) ou LightShift (méthode retenue sur la validation) pour le verdict principal |
+| Les trois méthodes sur la même pièce | **Comparaison côte à côte** : même photo, même lumière, PatchCore d'origine, B3 et LightShift. B3 isole l'effet du seuil, LightShift celui des caractéristiques |
+| Comment le score dérive avec la lumière | **Vue de dérive** : pour chacune des 15 lumières, score ÷ limite de chaque méthode (échelle logarithmique, ligne d'alerte à ×1). Formes différentes par méthode (rond, carré, losange), survol pour les valeurs, tableau dans « Voir les valeurs » |
+| Ce que montre l'étude | Rappel, fausses alertes (FPR), F1 et intervalles à 95 % du protocole commun, lus dans `/study`. Rien n'est affiché tant que les vraies expériences n'ont pas tourné |
 | Recalibrer | Brique B3 : nouvelle limite calculée à partir de pièces saines sous la lumière choisie |
 | Pièces inspectées | Historique des dernières inspections avec leur verdict |
+
+## Les trois modes (`MODEL_BACKEND`)
+
+| Mode | Quand l'utiliser | Méthodes |
+|---|---|---|
+| `mock` (défaut) | Démo sans GPU ni dataset | `baseline`, `b3`, `lightshift` (illustratif) |
+| `patchcore` | Checkpoints anomalib de la baseline + photos MVTec | `baseline`, `b3` |
+| `protocol` | Après le notebook `notebooks/protocole_kaggle.ipynb` : mêmes modèles, mêmes limites que l'étude | `baseline`, `b3`, `lightshift` |
+
+```bash
+# mode protocol : décompresser resultats.zip et artefacts_seed42.zip à la racine du dépôt
+pip install -r requirements-app.txt -r requirements-protocol.txt
+MODEL_BACKEND=protocol MVTEC_ROOT=data/raw/mvtec_anomaly_detection python -m uvicorn app.api.main:app
+```
+
+En mode `protocol`, l'API reconstruit les modèles de la graine 42 depuis `results/protocol/artifacts/`,
+vérifie que les poids du backbone sont les mêmes que pendant l'expérience et applique la lumière
+après le redimensionnement, comme l'expérience. Un test vérifie que l'API renvoie exactement le
+score enregistré par l'expérience pour la même image et la même lumière.
 
 ## Le modèle de démonstration (`MODEL_BACKEND=mock`, par défaut)
 
@@ -138,7 +158,10 @@ INSTALL_PATCHCORE=true MODEL_BACKEND=patchcore docker compose up --build   # vra
 python -m pytest -q
 ```
 
-Les 40 tests couvrent : le contrat de sortie, les images invalides, vides ou manquantes, les
+Sans torch, les tests du protocole (`tests/protocol/`) sont ignorés : c'est le cas de la CI
+légère. Avec `pip install -r requirements-protocol.txt`, ils tournent aussi (job CI « protocole »).
+
+Les tests de l'application couvrent : le contrat de sortie, les images invalides, vides ou manquantes, les
 paramètres invalides, le déterminisme, la calibration (mise à jour, minimum d'images, par
 catégorie, remise à zéro, persistance), la baisse des fausses alertes après recalibration, la
 robustesse de LightShift, la garantie FPR ≤ α sur données simulées, le modèle absent (503), les
@@ -151,8 +174,9 @@ pièces d'exemple, l'interface servie, la vue de dérive et les percentiles de l
 3. **Pièce saine + lumière jaune** → fausse alerte. Le conseil explique que c'est la lumière qui trompe le modèle.
 4. **Recalibrer pour cette lumière** → la limite monte et la pièce saine redevient conforme.
 5. **Pièce abîmée sous la même lumière** → toujours détectée.
-6. **Les deux méthodes sur la même pièce** → sous lumière jaune, le modèle d'origine se trompe et LightShift non.
-7. **Vue de dérive** → d'un coup d'œil, le score du modèle d'origine monte avec chaque lumière, alors que LightShift reste stable, **sauf à l'ombre**.
+6. **Les trois méthodes sur la même pièce** → sous lumière jaune, le modèle d'origine se trompe ; B3 corrige avec le même score mais une limite adaptée ; LightShift corrige en stabilisant le score.
+7. **Vue de dérive** → d'un coup d'œil, le modèle d'origine passe au-dessus de sa limite à chaque lumière, B3 et LightShift restent autour de ×1.
+8. **Ce que montre l'étude** → les vrais chiffres du protocole commun (rappel et fausses alertes ensemble, avec intervalles).
 
 ## Structure
 
@@ -166,7 +190,8 @@ app/
 ├── core/thresholds.py     # sauvegarde des limites recalibrées
 ├── models/examples.py     # pièces d'exemple (écrou, vis, transistor)
 ├── models/mock.py         # mini-PatchCore de démonstration
-├── models/patchcore_backend.py  # vrais checkpoints + emplacement du membre 2
+├── models/patchcore_backend.py  # checkpoints anomalib de la baseline (baseline, b3)
+├── models/protocol_backend.py   # modèles du protocole commun (baseline, b3, lightshift)
 ├── models/registry.py     # choix du modèle (MODEL_BACKEND)
 └── web/index.html         # interface (HTML/CSS/JS, aucune dépendance)
 ```

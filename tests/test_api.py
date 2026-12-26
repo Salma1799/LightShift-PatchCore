@@ -215,7 +215,7 @@ def test_drift_returns_16_conditions_per_method(client):
                     files={"image": ("x.png", png_bytes(normal_image()), "image/png")})
     assert r.status_code == 200, r.text
     series = {s["method"]: s for s in r.json()["series"]}
-    assert set(series) == {"baseline", "lightshift"}
+    assert set(series) == {"baseline", "b3", "lightshift"}
     for s in series.values():
         assert len(s["points"]) == 16
         assert s["points"][0]["shift"] is None and s["points"][0]["severity"] is None
@@ -241,3 +241,42 @@ def test_metrics_latency_percentiles(client):
         post_predict(client, normal_image(i))
     lat = client.get("/metrics").json()["latency_ms"]
     assert lat["window"] == 5 and 0 < lat["p50"] <= lat["p95"]
+
+
+
+# ------------------------------------------------------------------ méthodes : chacune exécute son traitement
+def test_b3_threshold_is_recomputed_for_the_current_lighting(client):
+    clean = post_predict(client, normal_image(), method="b3").json()
+    yellow = post_predict(client, normal_image(), method="b3", shift="color_temperature", severity="3").json()
+    assert clean["threshold_source"] == yellow["threshold_source"] == "auto"
+    assert yellow["threshold"] > clean["threshold"]
+
+
+def test_b3_removes_false_alarm_that_baseline_raises(client):
+    shift = {"shift": "color_temperature", "severity": "2"}
+    base = post_predict(client, normal_image(3), **shift).json()
+    b3 = post_predict(client, normal_image(3), method="b3", **shift).json()
+    assert base["score"] == b3["score"]                      # même modèle : seule la limite change
+    assert base["decision"] == "anomaly" and b3["decision"] == "normal"
+
+
+def test_b3_still_detects_defect_under_shift(client):
+    r = post_predict(client, defect_image(2), method="b3", shift="brightness", severity="2").json()
+    assert r["decision"] == "anomaly"
+
+
+def test_drift_points_carry_their_own_threshold(client):
+    r = client.post("/drift", data={"category": "screw"},
+                    files={"image": ("x.png", png_bytes(normal_image()), "image/png")}).json()
+    b3 = next(s for s in r["series"] if s["method"] == "b3")
+    thresholds = {p["threshold"] for p in b3["points"]}
+    assert len(thresholds) > 1
+    for p in b3["points"]:
+        assert p["ratio"] == pytest.approx(p["score"] / p["threshold"], rel=1e-4)
+        assert p["alert"] == (p["ratio"] > 1)
+
+
+def test_study_endpoint_without_results(client, monkeypatch, tmp_path):
+    monkeypatch.setattr("app.config.PROTOCOL_DIR", tmp_path / "absent")
+    r = client.get("/study")
+    assert r.status_code == 404 and "notebook" in r.json()["detail"]

@@ -11,4 +11,8 @@ def build_model(backend: str | None = None):
     if backend == "patchcore":
         from app.models.patchcore_backend import PatchcoreModel
         return PatchcoreModel(config.CHECKPOINT_ROOT, config.CATEGORIES, config.SCORE_MODE)
-    raise ValueError(f"MODEL_BACKEND inconnu : {backend} (attendu : mock ou patchcore)")
+    if backend == "protocol":
+        from app.models.protocol_backend import ProtocolModel
+        return ProtocolModel(config.PROTOCOL_DIR, config.PROTOCOL_SEED, config.CATEGORIES, config.REPO_ROOT,
+                             config.PROTOCOL_SPLITS)
+    raise ValueError(f"MODEL_BACKEND inconnu : {backend} (attendu : mock, patchcore ou protocol)")

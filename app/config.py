@@ -6,11 +6,17 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CATEGORIES = ["metal_nut", "screw", "transistor"]
-METHODS = ["baseline", "lightshift"]
+# Méthodes exposées (mêmes définitions que le protocole d'évaluation) :
+#   baseline   = Vanilla PatchCore, limite apprise sous l'éclairage d'origine
+#   b3         = même modèle, limite recalculée pour l'éclairage courant (seuil conforme)
+#   lightshift = méthode retenue sur la validation (variante B2 adaptée à l'éclairage + B3)
+METHODS = ["baseline", "b3", "lightshift"]
 SHIFTS = ["brightness", "contrast", "gamma", "color_temperature", "shading"]
 SEVERITIES = [1, 2, 3]
 
-# "mock" = faux modèle (aucune dépendance lourde), "patchcore" = vrais checkpoints anomalib
+# "mock" = modèle de démonstration (aucune dépendance lourde)
+# "patchcore" = checkpoints anomalib de la baseline (membre 1)
+# "protocol" = banques du protocole commun (src/protocol) : mêmes scores que les expériences
 MODEL_BACKEND = os.getenv("MODEL_BACKEND", "mock").lower()
 
 # Dossier des checkpoints produits par src/models/train_patchcore.py
@@ -20,6 +26,11 @@ CHECKPOINT_ROOT = Path(
 
 # Vrai PatchCore : "raw" (scores bruts, recommandé pour la recalibration) ou "normalized" (0..1 d'anomalib)
 SCORE_MODE = os.getenv("SCORE_MODE", "raw").lower()
+
+# Sorties du protocole commun (MODEL_BACKEND=protocol)
+PROTOCOL_DIR = Path(os.getenv("PROTOCOL_DIR", REPO_ROOT / "results" / "protocol"))
+PROTOCOL_SEED = int(os.getenv("PROTOCOL_SEED", 42))
+PROTOCOL_SPLITS = Path(os.getenv("PROTOCOL_SPLITS", REPO_ROOT / "data" / "splits"))  # images d'adaptation (CORAL)
 
 # Vraies photos MVTec AD (téléchargées par chacun, non versionnées)
 MVTEC_ROOT = Path(os.getenv("MVTEC_ROOT", REPO_ROOT / "data" / "raw" / "mvtec_anomaly_detection"))

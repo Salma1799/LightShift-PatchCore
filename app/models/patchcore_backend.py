@@ -23,7 +23,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from app.models.base import Prediction
+from app.core.conformal import conformal_threshold
+from app.models.base import CLEAN, Prediction
 
 
 class PatchcoreModel:
@@ -32,6 +33,7 @@ class PatchcoreModel:
 
     def __init__(self, checkpoint_root: Path, categories: list[str], score_mode: str = "raw"):
         self.score_mode = score_mode
+        self.extra_cache = {}
         self.checkpoint_root = Path(checkpoint_root)
         self.categories = categories
         self._models = {}
@@ -64,7 +66,27 @@ class PatchcoreModel:
             return 0.5
         return float(self._load(category).post_processor.image_threshold)
 
-    def predict(self, image_rgb: np.ndarray, category: str, method: str) -> Prediction:
+    def auto_threshold(self, category: str, method: str, condition=CLEAN):
+        """Limite B3 : seuil conforme sur les photos MVTec réservées à la calibration (test/good, une sur
+        deux, jamais proposées à l'essai), sous l'éclairage courant. None si MVTec est absent."""
+        if method != "b3":
+            return None
+        from app.core import mvtec
+        from app.core.imaging import decode_image
+        from app.core.lighting import apply_lighting_shift
+        key = (category, tuple(condition))
+        cache = self.extra_cache
+        if key not in cache:
+            pool = mvtec.calibration_good(category)[:20]
+            if len(pool) < 9:
+                return None
+            imgs = [decode_image(p.read_bytes()) for p in pool]
+            if condition[0] is not None:
+                imgs = [apply_lighting_shift(im, *condition) for im in imgs]
+            cache[key] = conformal_threshold([self._predict_baseline(im, category).score for im in imgs], 0.10)
+        return cache[key]
+
+    def predict(self, image_rgb: np.ndarray, category: str, method: str, condition=CLEAN) -> Prediction:
         if method == "lightshift":
             return self._predict_lightshift(image_rgb, category)
         return self._predict_baseline(image_rgb, category)
@@ -94,8 +116,8 @@ class PatchcoreModel:
     # --- méthode améliorée (membre 2) -------------------------------------------
     def _predict_lightshift(self, image_rgb: np.ndarray, category: str) -> Prediction:
         raise NotImplementedError(
-            "La méthode LightShift n'est pas encore branchée sur le vrai PatchCore : elle arrivera avec "
-            "les briques B1/B2 du membre 2. En attendant, la recalibration (B3) corrige les fausses alertes."
+            "La méthode LightShift utilise les banques du protocole commun : lancez l'application avec "
+            "MODEL_BACKEND=protocol (voir README). Avec les checkpoints anomalib, B3 reste disponible."
         )
 
     def _load(self, category: str):

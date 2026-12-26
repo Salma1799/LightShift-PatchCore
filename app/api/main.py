@@ -26,6 +26,7 @@ from app.core import mvtec
 from app.core.lighting import apply_lighting_shift
 from app.core.thresholds import ThresholdStore
 from app.models.examples import draw_part
+from app.models.base import CLEAN
 from app.models.registry import build_model
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -103,20 +104,34 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         except InvalidImageError as exc:
             raise HTTPException(400, f"{upload.filename}: {exc}") from exc
 
-    def current_threshold(category: str, method: str):
+    def current_threshold(category: str, method: str, condition=CLEAN):
+        """Ordre de priorité : limite recalibrée par l'utilisateur (/calibrate) > limite B3 recalculée
+        automatiquement pour l'éclairage courant (méthodes b3 et lightshift) > limite source."""
         saved = store.get(model.name, method, category)
         if saved is not None:
             return float(saved["threshold"]), "calibrated"
         try:
+            auto = model.auto_threshold(category, method, condition) if hasattr(model, "auto_threshold") else None
+            if auto is not None:
+                return float(auto), "auto"
             return float(model.default_threshold(category, method)), "default"
         except FileNotFoundError as exc:      # pas de checkpoint pour cette catégorie
             raise HTTPException(503, str(exc)) from exc
+        except NotImplementedError as exc:
+            raise HTTPException(501, str(exc)) from exc
 
-    def run_model(image, category: str, method: str):
+    def prepare(rgb, condition):
+        """Image transmise au modèle : d'origine si le modèle applique lui-même l'éclairage
+        (backend protocol, comme les expériences), déjà éclairée sinon."""
+        if getattr(model, "applies_shift_itself", False) or condition[0] is None:
+            return rgb
+        return apply_lighting_shift(rgb, *condition)
+
+    def run_model(image, category: str, method: str, condition=CLEAN):
         if not model.is_ready():
             raise HTTPException(503, "Modèle non disponible (checkpoints manquants ?). Voir /health.")
         try:
-            return model.predict(image, category, method)
+            return model.predict(prepare(image, condition), category, method, condition)
         except NotImplementedError as exc:
             raise HTTPException(501, str(exc)) from exc
         except FileNotFoundError as exc:
@@ -175,7 +190,7 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
     async def predict(
         image: UploadFile = File(..., description="Image PNG ou JPG"),
         category: str = Form(..., description="metal_nut, screw ou transistor"),
-        method: str = Form("baseline", description="baseline ou lightshift"),
+        method: str = Form("baseline", description="baseline, b3 ou lightshift"),
         shift: Optional[str] = Form(None, description="Optionnel : simuler un éclairage (démo)"),
         severity: int = Form(1, description="Niveau du changement d'éclairage : 1, 2 ou 3"),
     ):
@@ -187,18 +202,18 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             raise HTTPException(422, f"Sévérité invalide {severity}. Valeurs : {config.SEVERITIES}")
 
         rgb = await read_image(image)
-        if shift is not None:
-            rgb = apply_lighting_shift(rgb, shift, severity)
+        condition = (shift, severity) if shift is not None else CLEAN
 
         start = time.perf_counter()
         try:
-            pred = run_model(rgb, category, method)
+            pred = run_model(rgb, category, method, condition)
         except HTTPException:
             metrics.record_error()
             raise
         elapsed_ms = (time.perf_counter() - start) * 1000
+        shown = pred.processed_image if pred.processed_image is not None else prepare(rgb, condition)
 
-        threshold, source = current_threshold(category, method)
+        threshold, source = current_threshold(category, method, condition)
         decision = "anomaly" if is_anomaly(pred.score, threshold) else "normal"
         metrics.record_prediction(decision, elapsed_ms)
 
@@ -206,8 +221,8 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             category=category, method=method, score=round(pred.score, 6),
             threshold=round(threshold, 6), threshold_source=source, decision=decision,
             anomaly_map=encode_png_base64(heatmap_overlay(
-                rgb, pred.anomaly_map, pred.map_threshold if pred.map_threshold is not None else threshold)),
-            processed_image=encode_png_base64(rgb) if shift else None,
+                shown, pred.anomaly_map, pred.map_threshold if pred.map_threshold is not None else threshold)),
+            processed_image=encode_png_base64(shown) if shift else None,
             applied_shift=shift, applied_severity=severity if shift else None,
             inference_time_ms=round(elapsed_ms, 2),
             model_backend=model.name, model_version=model.version,
@@ -243,16 +258,15 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
                 422, f"{len(images)} image(s) ne suffisent pas pour alpha={alpha} : "
                      f"il en faut au moins {n_min}, sinon le seuil conforme est infini.")
 
+        condition = (shift, severity) if shift is not None else CLEAN
         scores = []
         for upload in images:
             rgb = await read_image(upload)
-            if shift is not None:
-                rgb = apply_lighting_shift(rgb, shift, severity)
-            scores.append(run_model(rgb, category, method).score)
+            scores.append(run_model(rgb, category, method, condition).score)
 
         new_threshold = conformal_threshold(scores, alpha)
         assert math.isfinite(new_threshold)  # garanti par le contrôle n_min ci-dessus
-        previous, _ = current_threshold(category, method)
+        previous, _ = current_threshold(category, method, condition)
         entry = store.set(model.name, method, category, new_threshold, alpha, len(scores))
         metrics.record_calibration()
 
@@ -270,27 +284,30 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         image: UploadFile = File(..., description="Image PNG ou JPG"),
         category: str = Form(...),
     ):
-        """Vue de dérive : score de la même image sous chaque lumière et chaque intensité,
-        pour les deux méthodes, avec la limite actuelle de chacune."""
+        """Vue de dérive : la même image sous chaque lumière et chaque intensité, pour chaque méthode.
+        Chaque point porte sa propre limite (B3 et LightShift la recalculent pour chaque éclairage) et
+        le rapport score / limite : au-dessus de 1, la pièce est signalée."""
         check_category(category)
         rgb = await read_image(image)
         if not model.is_ready():
             raise HTTPException(503, "Modèle non disponible (checkpoints manquants ?). Voir /health.")
 
-        conditions = [(None, 0)] + [(s, v) for s in config.SHIFTS for v in config.SEVERITIES]
-        variants = {cond: (apply_lighting_shift(rgb, *cond) if cond[0] else rgb) for cond in conditions}
+        conditions = [CLEAN] + [(s, v) for s in config.SHIFTS for v in config.SEVERITIES]
         series = []
         for method in config.METHODS:
-            threshold, source = current_threshold(category, method)
             points, error = [], None
             try:
-                for (shift, sev), img in variants.items():
-                    score = model.predict(img, category, method).score
-                    points.append(DriftPoint(shift=shift, severity=sev or None, score=round(score, 6),
+                clean_threshold, source = current_threshold(category, method, CLEAN)
+                for cond in conditions:
+                    threshold, _ = current_threshold(category, method, cond)
+                    score = model.predict(prepare(rgb, cond), category, method, cond).score
+                    points.append(DriftPoint(shift=cond[0], severity=cond[1], score=round(score, 6),
+                                             threshold=round(threshold, 6), ratio=round(score / threshold, 6) if threshold else None,
                                              alert=is_anomaly(score, threshold)))
-            except NotImplementedError as exc:
-                points, error = [], str(exc)
-            series.append(DriftSeries(method=method, threshold=round(threshold, 6),
+            except (NotImplementedError, HTTPException) as exc:
+                points, error = [], getattr(exc, "detail", None) or str(exc)
+                clean_threshold, source = float("nan"), "default"
+            series.append(DriftSeries(method=method, threshold=round(clean_threshold, 6) if points else None,
                                       threshold_source=source, points=points, error=error))
         return DriftResponse(category=category, series=series)
 
@@ -302,6 +319,16 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         threshold, source = current_threshold(category, method)
         return {"category": category, "method": method, "reset": removed,
                 "threshold": threshold, "threshold_source": source}
+
+    @api.get("/study")
+    def study():
+        """Résultats du protocole commun (results/protocol/summary/study_summary.json), s'ils existent."""
+        path = config.PROTOCOL_DIR / "summary" / "study_summary.json"
+        if not path.exists():
+            raise HTTPException(404, "Résultats du protocole pas encore disponibles : lancez "
+                                     "notebooks/protocole_kaggle.ipynb puis placez results/protocol/ dans le dépôt.")
+        import json
+        return json.loads(path.read_text(encoding="utf-8"))
 
     @api.get("/metrics")
     def get_metrics():

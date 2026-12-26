@@ -12,7 +12,9 @@ Conséquences, comme avec le vrai modèle :
   - une pièce abîmée a des patchs inconnus -> score élevé ;
   - un changement de lumière éloigne TOUS les patchs -> fausses alertes ;
   - /calibrate (brique B3) corrige la limite pour la nouvelle lumière.
-Méthode "lightshift" : chaque image est normalisée par canal avant comparaison (idée de B2).
+Méthodes : "baseline" = limite fixe 0.5 ; "b3" = même modèle, limite recalculée sur 20 pièces saines
+dessinées sous l'éclairage courant (seuil conforme) ; "lightshift" = chaque image est normalisée par
+canal avant comparaison (idée de B2), puis limite recalculée de la même façon (B2+B3).
 
 Pensé pour les pièces d'exemple : une photo réelle (MVTec) sera jugée « inconnue ».
 """
@@ -22,13 +24,16 @@ import threading
 import cv2
 import numpy as np
 
-from app.models.base import Prediction
+from app.core.conformal import conformal_threshold
+from app.models.base import CLEAN, Prediction
 from app.models.examples import draw_part
 
 RES = 96          # résolution de travail
 PATCH = 8         # taille d'un patch
 STRIDE = 4
 N_MEMORY = 32     # pièces saines dans la mémoire
+N_CALIBRATION = 20  # pièces saines dessinées pour la limite B3 (graines réservées)
+ALPHA = 0.10
 FEAT = 4          # chaque patch est résumé en FEAT x FEAT x 3 valeurs
 
 
@@ -53,6 +58,7 @@ def _patch_features(rgb: np.ndarray, normalize: bool):
 # Mémoires partagées entre toutes les instances : elles sont déterministes.
 _MEMORY: dict = {}
 _SCALE: dict = {}
+_AUTO: dict = {}
 _LOCK = threading.Lock()
 
 
@@ -71,11 +77,24 @@ class MockModel:
     def warm_up(self, categories, methods) -> None:
         """Construit les mémoires à l'avance (appelé en arrière-plan au démarrage de l'API)."""
         for category in categories:
-            for method in methods:
-                self._bank(category, method == "lightshift")
+            for normalize in (False, True):
+                self._bank(category, normalize)
 
     def default_threshold(self, category: str, method: str) -> float:
         return 0.5
+
+    def auto_threshold(self, category: str, method: str, condition=CLEAN):
+        """Limite B3 : seuil conforme sur des pièces saines dessinées, sous l'éclairage courant."""
+        if method == "baseline":
+            return None
+        key = (category, method, tuple(condition))
+        if key not in _AUTO:
+            from app.core.lighting import apply_lighting_shift
+            parts = [draw_part(category, False, 30_000 + i) for i in range(N_CALIBRATION)]
+            if condition[0] is not None:
+                parts = [apply_lighting_shift(p, *condition) for p in parts]
+            _AUTO[key] = conformal_threshold([self.predict(p, category, method).score for p in parts], ALPHA)
+        return _AUTO[key]
 
     def _bank(self, category: str, normalize: bool):
         key = (category, normalize)
@@ -98,7 +117,7 @@ class MockModel:
         nn = np.sqrt(np.maximum(d2.min(axis=1), 0))
         return float(nn.max()), nn.reshape(n, n)
 
-    def predict(self, image_rgb: np.ndarray, category: str, method: str) -> Prediction:
+    def predict(self, image_rgb: np.ndarray, category: str, method: str, condition=CLEAN) -> Prediction:
         normalize = method == "lightshift"
         self._bank(category, normalize)
         dist, grid = self._raw_distance(image_rgb, category, normalize)
