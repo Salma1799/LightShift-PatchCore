@@ -577,6 +577,33 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
     (out / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _label_points(fig, ax, points):
+    """Place chaque étiquette à côté de son point sans chevaucher les autres étiquettes ni les points."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    taken = [ax.transData.transform((x, y)) for x, y, _, _ in points]
+    boxes = []
+    offsets = [(8, 6), (8, -14), (-8, 6), (-8, -14), (8, 18), (-8, 18), (8, -26), (-8, -26), (0, 22), (0, -30)]
+    for x, y, text, key in sorted(points, key=lambda p: not p[3]):          # méthodes mises en avant d'abord
+        best = None
+        for dx, dy in offsets:
+            t = ax.annotate(text, (x, y), xytext=(dx, dy), textcoords="offset points", fontsize=8.5 if key else 7,
+                            color="#1C2B36" if key else "#6B7480", ha="left" if dx >= 0 else "right", va="center", zorder=4)
+            bb = t.get_window_extent(renderer).expanded(1.04, 1.15)
+            clash = sum(bb.overlaps(o) for o in boxes) + sum(bb.contains(px, py) for px, py in taken)
+            inside = ax.get_window_extent(renderer).contains(bb.x0, bb.y0) and ax.get_window_extent(renderer).contains(bb.x1, bb.y1)
+            score = clash + (0 if inside else 5)
+            if best is None or score < best[0]:
+                if best is not None:
+                    best[1].remove()
+                best = (score, t, bb)
+            else:
+                t.remove()
+            if score == 0:
+                break
+        boxes.append(best[2])
+
+
 def make_figures(out, by_shift, qr4, boot, selected, n_shifted):
     import matplotlib
     matplotlib.use("Agg")
@@ -584,14 +611,14 @@ def make_figures(out, by_shift, qr4, boot, selected, n_shifted):
 
     colors = {"Vanilla": "#C9761C", "B3": "#3567B0", selected: "#B0347A"}   # mêmes couleurs que l'interface
     # 1. Rappel vs FPR avec intervalles
-    fig, ax = plt.subplots(figsize=(6.4, 4.6))
-    for r in boot.to_dict(orient="records"):
+    fig, ax = plt.subplots(figsize=(7.2, 5.0))
+    recs = boot.to_dict(orient="records")
+    for r in recs:
         c = colors.get(r["method"], "#C5CAD3")
         ax.errorbar(r["fpr"], r["recall"], xerr=[[r["fpr"] - r["fpr_ci_low"]], [r["fpr_ci_high"] - r["fpr"]]],
                     yerr=[[r["recall"] - r["recall_ci_low"]], [r["recall_ci_high"] - r["recall"]]],
                     fmt="o", color=c, ms=7, capsize=3, lw=1.2, zorder=3 if r["method"] in colors else 2)
-        if r["method"] in colors:
-            ax.annotate(r["method"], (r["fpr"], r["recall"]), xytext=(6, 6), textcoords="offset points", fontsize=9)
+    _label_points(fig, ax, [(r["fpr"], r["recall"], r["method"], r["method"] in colors) for r in recs])
     ax.set_xlabel("Taux de fausses alertes (FPR)")
     ax.set_ylabel("Rappel (défauts détectés)")
     ax.set_title(f"Test, {n_shifted} éclairages modifiés : rappel vs fausses alertes (IC 95 %)", fontsize=10)
