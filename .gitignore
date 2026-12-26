@@ -34,3 +34,6 @@ results/lighting_evaluation_backup_30.csv
 # Application (membre 3)
 app_state/
 .pytest_cache/
+
+# Artefacts du protocole (≈ 1 Go par graine) : partagés en zip, pas dans git
+results/protocol/artifacts/

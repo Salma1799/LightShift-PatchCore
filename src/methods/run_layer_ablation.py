@@ -4,7 +4,15 @@ import pandas as pd
 from PIL import Image
 from sklearn.metrics import roc_auc_score, f1_score
 
-from patchcore_core import ModularPatchCore, MASK_TRANSFORM
+from torchvision import transforms
+
+from patchcore_core import ModularPatchCore
+
+# Masques redimensionnés comme les images (224 px), sans interpolation.
+MASK_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224), interpolation=transforms.InterpolationMode.NEAREST),
+    transforms.ToTensor(),
+])
 
 CATEGORIES = ["metal_nut", "screw", "transistor"]
 RAW_ROOT = Path("data/raw/mvtec_anomaly_detection")

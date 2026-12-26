@@ -6,12 +6,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 li
 
 WORKDIR /code
 
-COPY requirements-app.txt requirements.txt ./
+COPY requirements-app.txt requirements.txt requirements-protocol.txt ./
 RUN pip install --no-cache-dir -r requirements-app.txt
 
 # docker compose build --build-arg INSTALL_PATCHCORE=true  -> ajoute torch CPU + anomalib (lourd)
 ARG INSTALL_PATCHCORE=false
 RUN if [ "$INSTALL_PATCHCORE" = "true" ]; then pip install --no-cache-dir -r requirements.txt; fi
+# Mode « protocol » (modèles du protocole commun, results/protocol monté en volume).
+ARG INSTALL_PROTOCOL=false
+RUN if [ "$INSTALL_PROTOCOL" = "true" ]; then pip install --no-cache-dir -r requirements-protocol.txt; fi
 
 COPY src ./src
 COPY app ./app
