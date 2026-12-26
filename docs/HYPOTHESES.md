@@ -1,0 +1,28 @@
+# Hypothèses écrites avant les expériences
+
+Rédigées le **26 décembre 2026**, avant l'exécution du protocole commun sur MVTec AD (GPU).
+La date du commit qui ajoute ce fichier fait foi : ces prédictions ne seront **pas modifiées** après
+les résultats. Chaque hypothèse dit ce qui la **réfuterait** ; un résultat qui la réfute sera rapporté
+tel quel dans `REPORT.md` et dans le rapport final (sujet §5 : « hypothèse jamais falsifiée »).
+
+Cadre : catégories metal_nut, screw, transistor et carpet ; 5 familles d'éclairage × 3 intensités ;
+graines 42, 123, 456 ; α = 0,10 ; résultats lus sur le **test**, méthode choisie sur la **validation**.
+
+| # | Question | Hypothèse (prédiction) | Elle est réfutée si… | Où le lire |
+|---|---|---|---|---|
+| H1 | QR1 : d'où vient la dégradation ? | La dérive des statistiques de canal de la couche 2 est corrélée à la baisse d'AUROC de Vanilla : ρ de Spearman ≥ 0,5. La couche 2 dérive plus que la couche 3 | ρ < 0,3, ou la couche 3 dérive plus que la couche 2 | `REPORT.md` §11 |
+| H2 | QR2 : classement ou calibration ? | Sous éclairage modifié, l'AUROC moyenne de Vanilla baisse de moins de 0,05, alors que le FPR au seuil source dépasse 0,5 : le problème est surtout le seuil. Exception attendue : l'ombrage, où l'AUROC baisse davantage | La baisse d'AUROC dépasse 0,05 pour la plupart des familles, ou le FPR au seuil source reste sous 0,3 | §12 |
+| H3a | QR3 : B3 | B3 ramène le FPR moyen du test à α + 0,05 au plus (≤ 0,15) pour chaque famille d'éclairage | FPR moyen de B3 > 0,15 pour au moins une famille | §2, §4 |
+| H3b | QR3 : B2 | AdaBN ou CORAL augmente l'AUROC moyenne par rapport à Vanilla sous la lumière jaune et sous l'ombrage ; Instance Norm aide moins | Aucune variante B2 n'augmente l'AUROC sous ces deux familles | §2, §4 |
+| H3c | QR3 : B1 | À budget mémoire égal, B1 augmente l'AUROC sous les familles qu'il a vues, mais le gain diminue nettement quand la famille testée est retirée des augmentations | B1 n'améliore pas l'AUROC, ou le gain reste identique sans la famille testée | §2, `ABLATIONS.md` (b1_lofo) |
+| H3d | QR3 : combinaison | La méthode retenue (B2 + B3 ou B1 + B2 + B3) dépasse B3 seul en F1 sur le test, avec un intervalle apparié qui exclut 0 | L'intervalle de l'écart de F1 avec B3 contient 0 | §3 |
+| H4 | QR4 : combien d'images ? | Avec n ≥ 20 images de calibration, le FPR au 90ᵉ centile reste ≤ 0,20 ; avec n = 5, le seuil est infini (aucune détection) | FPR 90ᵉ centile > 0,20 à n = 20, ou seuil fini à n = 5 | §6 |
+| H5 | QR5 : quel coût ? | B2 et B3 ajoutent moins de 5 % à la latence p95 ; B1 a la même latence que Vanilla (même nombre de patchs) mais une construction environ 3 fois plus longue | Surcoût p95 de B2 > 5 %, ou latence de B1 différente de plus de 5 % | §8 |
+| H6 | Limite de B3 | Une limite calibrée sous l'intensité 1 d'un éclairage ne tient plus quand l'éclairage passe à l'intensité 3 : FPR > α | FPR ≤ α dans ce cas pour la plupart des familles | §13 |
+| H7 | Texture | Sur carpet, le gain de B2 est plus faible que sur les objets, et l'ombrage reste le cas le plus difficile | Gain de B2 sur carpet au moins égal à celui des objets | §4 par catégorie (`summary_by_category.csv`) |
+
+## Ce qui n'est pas testé ici
+
+- Éclairages réels (MVTec AD 2) : le protocole est prêt à être étendu, mais aucun résultat n'est annoncé.
+- Changements non photométriques (flou, perspective, QR6) et anomalies logiques.
+- Adaptateur appris B4 et comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation).

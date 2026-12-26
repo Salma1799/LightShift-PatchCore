@@ -24,7 +24,7 @@ même image ne peut donc jamais se retrouver, sous deux éclairages différents,
 - Chaque fichier est identifié par son **SHA-256** ; `manifest.json` donne une empreinte par
   partition. `python -m src.protocol.splits --verify` relit les fichiers et échoue si une image
   apparaît dans deux rôles ou si un fichier a changé.
-- Taille de calibration : environ 44 (metal_nut), 64 (screw) et 43 (transistor) images, au-dessus
+- Taille de calibration : environ 44 (metal_nut), 64 (screw), 43 (transistor) et 56 (carpet) images, au-dessus
   du minimum de 19 images qu'exige α = 5 % et des 9 qu'exige α = 10 %.
 
 ```bash
@@ -39,7 +39,7 @@ la lumière d'origine : 16 conditions. Elles sont appliquées **à la volée, ap
 redimensionnement à 256 px**, de façon déterministe. Les images de `bank` ne sont jamais
 transformées. Toutes les images sont en 256 px : on ne mélange plus 224 et 256 px.
 
-## 3. Un seul extracteur, quatre variantes
+## 3. Un seul extracteur : Vanilla, B2 (quatre variantes) et B1
 
 PatchCore : WideResNet50-2 (poids torchvision `wide_resnet50_2.tv_in1k`, comme PatchCore et
 anomalib), couches 2 et 3, moyenne 3×3, coreset glouton à 10 % (projection aléatoire 128),
@@ -51,7 +51,9 @@ score image = distance maximale au plus proche voisin, carte lissée (σ = 4).
 | `instance_norm` | normalisation par instance des caractéristiques | aucune |
 | `adabn` | la mémoire est construite avec des statistiques de BatchNorm **estimées sur les images de `bank`** ; sous une nouvelle lumière, ces statistiques sont réestimées sur `adapt` | `adapt` éclairé |
 | `coral` | les patchs cibles sont recolorés vers les moments source (moyenne, covariance) **de tous les patchs de `bank`, avant coreset** | `adapt` éclairé |
-| `flatfield` | image divisée par sa version très floutée (exploratoire, pensé pour l'ombrage) | aucune |
+| `flatfield` | image divisée par sa version très floue (exploratoire, pensé pour l'ombrage) | aucune |
+| `b1` | **B1** : la banque est construite sur les images de `bank` **et** 2 copies de chacune à éclairage aléatoire (5 familles, paramètres continus, ombrage dans une direction quelconque) ; le coreset garde **exactement autant de patchs que Vanilla** | aucune |
+| `b1_coral` | B1 puis CORAL : les patchs cibles sont alignés sur les moments de la banque B1 | `adapt` éclairé |
 
 Différences avec la première version de B2 (`src/methods/b2_feature_alignment.py`) : AdaBN y
 construisait la mémoire avec les statistiques ImageNet et réestimait des statistiques MVTec sous
@@ -61,7 +63,13 @@ le coreset comme source, qui ne représente pas la distribution des patchs norma
 ## 4. Méthodes comparées et décision
 
 Pour chaque variante `X` : `B2-X` garde la limite apprise sous la lumière d'origine, `B2-X+B3`
-recalcule la limite sous la lumière cible. `Vanilla` et `B3` utilisent le même modèle Vanilla.
+recalcule la limite sous la lumière cible. De même `B1`, `B1+B3`, `B1+B2-CORAL`, `B1+B2-CORAL+B3`.
+`Vanilla` et `B3` utilisent le même modèle Vanilla.
+
+**Budget égal pour B1** : B1 voit 3 fois plus de patchs à la construction, mais n'en garde pas plus que
+Vanilla. Un gain de B1 ne peut donc pas venir d'une mémoire plus grande (sujet §5). Les augmentations
+ressemblent aux éclairages testés : l'ablation `b1_lofo` refait B1 **sans la famille testée** pour
+mesurer ce qu'il apporte sur un éclairage jamais vu.
 
 Limite B3 (calibration conforme scindée) : avec `n` scores de calibration normaux,
 `k = ⌈(n+1)(1−α)⌉`, limite = k-ième plus petit score ; décision « anomalie » si score > limite.
@@ -73,17 +81,36 @@ L'« Oracle » (meilleure limite a posteriori sur le test) n'est qu'un diagnosti
 
 ## 5. Métriques et intervalles
 
-- Image : **rappel** et **FPR toujours ensemble**, précision, F1, AUROC, F1 oracle (diagnostic).
+- Image : **rappel** et **FPR toujours ensemble**, précision, F1, AUROC, **AP**, F1 oracle (diagnostic),
+  **écart de calibration** FPR − α, **FPR à rappel 90 %** (comparaison à rappel égal, diagnostic).
 - Pixel : **AU-PRO** jusqu'à un FPR pixel de 30 % (par région connexe), AUROC pixel.
 - Moyenne par (catégorie, éclairage), puis par graine, puis moyenne ± écart-type sur 3 graines.
 - Intervalles à 95 % : bootstrap **apparié** (2000 tirages) qui rééchantillonne les mêmes images
   pour toutes les méthodes, normales et défauts séparément, limites fixes. Écarts appariés entre
   la méthode retenue, B3 et Vanilla.
 - QR4 : effet de `n` (5, 10, 20, 30, 40) sur la limite B3, 50 tirages par taille.
-- QR5 : latence p50/p95 par image (5 passages d'échauffement, 30 mesures), taille de la mémoire.
+- QR5 : latence p50/p95 par image (5 passages d'échauffement, 30 mesures), taille de la banque,
+  temps d'adaptation B2 et de calibration B3, pic mémoire GPU par catégorie et pic de RAM du processus.
+- QR1 : dérive des statistiques de canal (moyenne, écart-type) de chaque couche entre l'éclairage
+  d'origine et la condition (`feature_drift.csv`), corrélée (Spearman) à la baisse d'AUROC, de F1 et d'AU-PRO.
+- QR2 : AUROC (classement) contre F1 au seuil source, F1 de B3 et F1 oracle (calibration), par éclairage.
+- Limite de B3 (échangeabilité) : limite calibrée sous l'intensité 1, appliquée aux intensités 2 et 3.
+- Résultats défavorables : liste automatique des cas où la méthode retenue fait moins bien que Vanilla ou B3.
 - Un exemple est recalculé à la main dans le rapport (limite, VP, FP, VN, FN, rappel, F1).
 
-## 6. Lancer
+## 6. Ablations du sujet (§4.5)
+
+`python -m src.protocol.ablations`, sur la **validation** (graine 42, intensité 3), jamais sur le test :
+
+| Ablation | Réglages |
+|---|---|
+| Couches | layer2 seule, layer3 seule, layer2 + layer3 |
+| Coreset | 1 %, 10 %, 25 %, chacun avec et sans B1, à budget égal |
+| Images cibles pour B2 | n = 1, 5, 10, 20, toutes (AdaBN et CORAL) |
+| Augmentations de B1 | une famille à la fois |
+| B1 sans la famille testée | 5 banques, chacune évaluée sur la famille retirée |
+
+## 7. Lancer
 
 Le notebook [`notebooks/protocole_kaggle.ipynb`](../notebooks/protocole_kaggle.ipynb) fait tout
 sur Kaggle (GPU + Internet + dataset MVTec AD) : partitions, expériences, analyse, archives.
@@ -93,16 +120,18 @@ pip install -r requirements-protocol.txt
 python -m src.protocol.splits --verify
 python -m src.protocol.run_protocol --artifacts          # --quick : graine 42, intensité 3
 python -m src.protocol.analyze_protocol                  # → results/protocol/summary/REPORT.md
+python -m src.protocol.ablations                         # → results/protocol/ablations/ABLATIONS.md
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,
 `costs.csv`, `run_info.json` (configuration, empreintes, versions, commit, GPU) et, dans
 `summary/`, les tableaux, les figures, `study_summary.json` (lu par l'interface) et `REPORT.md`.
 
-## 7. Garde-fous testés (`tests/protocol/`)
+## 8. Garde-fous testés (`tests/protocol/`)
 
 Sur un faux MVTec généré : partitions disjointes et reproductibles, empreintes stables, mêmes
 images pour toutes les méthodes, Vanilla et B3 de même AUROC (même modèle), limite Vanilla prise
 sur la calibration source, comptes recalculables, sélection qui ne lit jamais le test, et
 **l'application en mode `protocol` qui retrouve exactement les scores et les limites de
-l'expérience**.
+l'expérience**, y compris pour B1 et B1+B2-CORAL ; B1 garde autant de patchs que Vanilla ; chaque
+ablation produit ses lignes ; augmentations B1 reproductibles.
