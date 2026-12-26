@@ -13,13 +13,19 @@ Documentation interactive : `http://localhost:8000/docs` (générée automatique
 | `/predict` | POST | Analyser une image → score, décision, carte d'anomalie |
 | `/calibrate` | POST | Brique B3 : recalculer le seuil avec des images normales d'un nouvel éclairage |
 | `/calibrate/{category}` | DELETE | Revenir au seuil par défaut |
-| `/drift` | POST | Vue de dérive : score d'une image sous les 16 conditions de lumière, pour les deux méthodes |
+| `/drift` | POST | Vue de dérive : score d'une image sous les 16 conditions de lumière, pour les trois méthodes, chacune avec SA limite |
+| `/study` | GET | Résultats du protocole commun (`results/protocol/summary/study_summary.json`), 404 tant qu'ils n'existent pas |
 | `/examples/{category}` | GET | Pièce d'exemple pour la démo : vraie photo MVTec (si le vrai modèle et le dataset sont là) ou pièce dessinée. `kind=good|bad|calibration`, `seed`, `defect` (optionnel). En-têtes `X-Example-Source`, `X-Example-Name`, `X-Example-Defect` |
 | `/metrics` | GET | Compteurs (analyses, décisions, latence moyenne, **p50 et p95**, seuils actuels) |
 
 Valeurs autorisées :
 - `category` : `metal_nut`, `screw`, `transistor`
-- `method` : `baseline` (PatchCore original), `lightshift` (méthode du membre 2)
+- `method` :
+  - `baseline` : PatchCore d'origine (Vanilla), limite apprise sous la lumière d'origine ;
+  - `b3` : **même modèle**, limite recalculée automatiquement pour l'éclairage de la requête
+    (calibration conforme sur des images normales de calibration, jamais sur le test) ;
+  - `lightshift` : méthode retenue **sur la validation** par le protocole commun (par ex. B2-CORAL+B3),
+    disponible avec `MODEL_BACKEND=protocol`.
 - `shift` : `brightness`, `contrast`, `gamma`, `color_temperature`, `shading` — `severity` : 1, 2, 3
 
 ## POST /predict
@@ -54,7 +60,9 @@ Réponse 200 :
 ```
 
 Règle de décision : `decision = "anomaly"` si `score > threshold` (inégalité stricte).
-`threshold_source` vaut `calibrated` si un seuil a été recalculé via `/calibrate`.
+`threshold_source` : `calibrated` si l'utilisateur a recalculé la limite via `/calibrate`,
+`auto` si la limite a été recalculée automatiquement pour l'éclairage (méthodes `b3` et `lightshift`),
+`default` sinon (limite de la lumière d'origine). Priorité : `calibrated` > `auto` > `default`.
 
 ## POST /calibrate (brique B3)
 
@@ -91,7 +99,9 @@ Les seuils recalibrés sont enregistrés dans `app_state/thresholds.json` et sur
 Requête `multipart/form-data` : `image` (PNG/JPG) et `category`.
 
 L'image est analysée sous la lumière normale puis sous les 15 conditions de l'expérience
-(5 lumières × 3 intensités), par les deux méthodes. Réponse :
+(5 lumières × 3 intensités), par les trois méthodes. Chaque point porte la limite utilisée **pour cet éclairage** et le
+rapport `ratio = score / limite` (au-dessus de 1 : alerte), ce qui permet de comparer des
+méthodes dont les scores n'ont pas la même échelle. Réponse :
 
 ```json
 {
@@ -100,17 +110,27 @@ L'image est analysée sous la lumière normale puis sous les 15 conditions de l'
     {
       "method": "baseline", "threshold": 0.5, "threshold_source": "default", "error": null,
       "points": [
-        {"shift": null, "severity": null, "score": 0.41, "alert": false},
-        {"shift": "brightness", "severity": 1, "score": 0.63, "alert": true}
+        {"shift": null, "severity": null, "score": 0.41, "threshold": 0.5, "ratio": 0.82, "alert": false},
+        {"shift": "brightness", "severity": 1, "score": 0.63, "threshold": 0.5, "ratio": 1.26, "alert": true}
       ]
     },
+    {"method": "b3", "...": "..."},
     {"method": "lightshift", "...": "..."}
   ]
 }
 ```
 
-Si une méthode n'est pas encore disponible (LightShift avant la livraison du membre 2),
+Si une méthode n'est pas disponible avec le modèle chargé (LightShift hors `MODEL_BACKEND=protocol`),
 `points` est vide et `error` explique pourquoi.
+
+## GET /study
+
+Renvoie le résumé du protocole commun produit par `python -m src.protocol.analyze_protocol` :
+α, taille minimale de calibration, graines, catégories, conditions, méthode retenue sur la
+validation et règle de sélection, rappel / FPR / F1 / AUROC sur le test avec intervalles à 95 %,
+écart apparié de la méthode retenue avec B3 et avec Vanilla, résultats par type d'éclairage,
+métriques pixel (AU-PRO), coûts (latence p50/p95, mémoire), et la provenance (commit, appareil).
+Les nombres affichés par l'interface viennent uniquement de ce fichier.
 
 ## Scores du vrai PatchCore
 
@@ -141,20 +161,22 @@ QR5 du sujet (coût en latence).
 |---|---|
 | 400 | Fichier vide, illisible, pas une image, trop lourd, trop d'images |
 | 422 | Paramètre invalide (catégorie, méthode, shift, sévérité, alpha) ou pas assez d'images de calibration |
-| 501 | Méthode pas encore implémentée (`lightshift` avant la livraison du membre 2) |
+| 501 | Méthode indisponible avec le modèle chargé (`lightshift` hors `MODEL_BACKEND=protocol`) |
 | 503 | Modèle indisponible (checkpoints absents) |
 
 Toutes les erreurs renvoient `{"detail": "message lisible"}`.
 
-## Ce que le membre 2 doit fournir pour brancher sa méthode
+## Modèles derrière l'API (`MODEL_BACKEND`)
 
-Dans `app/models/patchcore_backend.py`, méthode `_predict_lightshift(image_rgb, category)`, renvoyer :
+| Valeur | Modèle | Méthodes |
+|---|---|---|
+| `mock` (défaut) | Mini-PatchCore de démonstration sur des pièces dessinées | `baseline`, `b3`, `lightshift` (illustratif) |
+| `patchcore` | Checkpoints anomalib de la baseline (`results/models/`) | `baseline`, `b3` |
+| `protocol` | Modèles du protocole commun reconstruits depuis `results/protocol/artifacts/` | `baseline`, `b3`, `lightshift` |
 
-```python
-Prediction(score=float, anomaly_map=np.ndarray)  # carte (H, W) float
-```
-
-- `image_rgb` : `np.ndarray` uint8 de forme (H, W, 3), en RGB.
-- `score` : plus haut = plus suspect, sur la **même échelle** que le seuil par défaut renvoyé
-  par `default_threshold()` (ou bien fournir aussi ce seuil).
-- Indiquer les fichiers nécessaires (checkpoints, statistiques AdaBN/CORAL, memory bank B1).
+Avec `protocol`, l'API applique l'éclairage **après** le redimensionnement, exactement comme
+l'expérience, et vérifie l'empreinte des poids du backbone : un score renvoyé par l'API est
+identique au score enregistré dans `scores.csv.gz` pour la même image (test d'intégration
+`tests/protocol/test_end_to_end.py`). Variables : `PROTOCOL_DIR` (défaut `results/protocol`),
+`PROTOCOL_SEED` (42), `PROTOCOL_SPLITS` (`data/splits`), `MVTEC_ROOT` (nécessaire pour CORAL,
+qui se réadapte sur les images d'adaptation).
