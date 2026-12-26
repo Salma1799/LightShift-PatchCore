@@ -3,7 +3,7 @@
 
 data:
   root: data/raw/mvtec_anomaly_detection   # images ORIGINALES de MVTec AD
-  categories: [metal_nut, screw, transistor]
+  categories: [metal_nut, screw, transistor, carpet]   # 3 objets + 1 texture (remarque « trois catégories d'objets seulement »)
   image_size: 256          # même résolution pour toutes les méthodes (pas de mélange 224 / 256)
 
 # Partitions figées AVANT toute transformation d'éclairage, par image originale.
@@ -35,6 +35,13 @@ patchcore:
 b2:
   variants: [instance_norm, adabn, coral, flatfield]
   coral_reg: 0.01
+
+# B1 : banque invariante (images de la banque + copies à éclairage aléatoire), coreset de même taille
+# que Vanilla. Évaluée seule, avec B3, et combinée à CORAL (B1+B2-CORAL, avec et sans B3).
+b1:
+  variants: [b1, b1_coral]
+  copies: 2                # copies augmentées par image de la banque
+  families: [brightness, contrast, gamma, color_temperature, shading]
 
 decision:
   alpha: 0.10              # FPR visé par le seuil conforme ; nécessite n >= 9 images de calibration

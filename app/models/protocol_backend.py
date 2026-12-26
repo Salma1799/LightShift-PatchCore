@@ -25,21 +25,24 @@ from app.models.base import CLEAN, Prediction
 from src.protocol.config import condition_name
 from src.protocol.conformal import conformal_threshold
 from src.protocol.data import apply_shift_rgb, load_rgb
-from src.protocol.patchcore import CoralStats, FeatureExtractor, PatchCoreModel
+from src.protocol.patchcore import ALIGNMENT, CoralStats, FeatureExtractor, PatchCoreModel
 
-LABEL_TO_VARIANT = {"Instance Norm": "instance_norm", "AdaBN": "adabn", "CORAL": "coral", "Flat-field": "flatfield"}
+# Noms des méthodes du rapport (analyze_protocol.METHOD_BASE) -> variante PatchCore
+BASE_TO_VARIANT = {"B2-Instance Norm": "instance_norm", "B2-AdaBN": "adabn", "B2-CORAL": "coral",
+                   "B2-Flat-field": "flatfield", "B1": "b1", "B1+B2-CORAL": "b1_coral"}
 
 
 def parse_method(name: str | None) -> tuple[str, str]:
-    """« B2-AdaBN+B3 » -> ("adabn", "target") ; « B3 » -> ("vanilla", "target") ; « B2-CORAL » -> ("coral", "source")."""
+    """« B2-AdaBN+B3 » -> ("adabn", "target") ; « B3 » -> ("vanilla", "target") ; « B1 » -> ("b1", "source")."""
     if not name or name == "Vanilla":
         return "vanilla", "source"
     if name == "B3":
         return "vanilla", "target"
-    body = name.removeprefix("B2-")
-    target = body.endswith("+B3")
-    label = body.removesuffix("+B3")
-    return LABEL_TO_VARIANT.get(label, label), "target" if target else "source"
+    target = name.endswith("+B3")
+    base = name.removesuffix("+B3")
+    if base not in BASE_TO_VARIANT:
+        raise ValueError(f"Méthode inconnue : {name}")
+    return BASE_TO_VARIANT[base], "target" if target else "source"
 
 
 class ProtocolModel:
@@ -100,14 +103,15 @@ class ProtocolModel:
             dev = self._extractor.device
             models = {}
             for v in art["variants"]:
-                ex = self._extractor if v != "adabn" else _clone(self._extractor)
+                ex = self._extractor if ALIGNMENT[v] != "adabn" else _clone(self._extractor)
                 m = PatchCoreModel(v, ex, pc["coreset_ratio"], pc.get("coreset_projection_dim", 128), self.seed,
                                    pc.get("map_sigma", 4), cfg.get("b2", {}).get("coral_reg", 0.01))
                 m.bank = art["banks"]["vanilla" if v == "coral" else v].float().to(dev)
                 if v in art.get("source_bn", {}):
                     m.source_bn = [(a.float().to(dev), b.float().to(dev)) for a, b in art["source_bn"][v]]
-                if v == "coral" and art.get("coral_source"):
-                    m.source_moments = CoralStats(art["coral_source"]["mean"].to(dev), art["coral_source"]["cov"].to(dev))
+                coral_src = art.get("coral_sources", {}).get(v) or (art.get("coral_source") if v == "coral" else None)
+                if ALIGNMENT[v] == "coral" and coral_src:
+                    m.source_moments = CoralStats(coral_src["mean"].to(dev), coral_src["cov"].to(dev))
                 models[v] = m
             self._arts[category], self._models[category] = art, models
             return art, models
@@ -127,12 +131,12 @@ class ProtocolModel:
     def _adapt(self, category, art, model, condition):
         v = model.variant
         name = condition_name(*condition)
-        if v == "adabn":
-            bn = art["variants"]["adabn"]["adabn_bn"].get(name)
+        if model.align == "adabn":
+            bn = art["variants"][v]["adabn_bn"].get(name)
             model.target_bn = ([(a.float().to(model.extractor.device), b.float().to(model.extractor.device)) for a, b in bn]
                                if bn else model.source_bn)
-        elif v == "coral":
-            key = (category, name)
+        elif model.align == "coral":
+            key = (category, v, name)
             if key not in self._coral_cache:
                 self._coral_cache[key] = self._coral_for(category, art, model, condition)
             model.coral = self._coral_cache[key]

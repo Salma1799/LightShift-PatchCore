@@ -239,6 +239,9 @@
   .study th { color: var(--ink-soft); font-weight: 600; }
   .study td small { color: var(--ink-soft); display: block; }
   .study .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .study details.all-methods { margin-top: 14px; }
+  .study details.all-methods summary { cursor: pointer; color: var(--ink-soft); }
+  .study details.all-methods table { min-width: 420px; }
   .study table { min-width: 640px; }
   .study td small { white-space: nowrap; }
   .study tr.selected td { font-weight: 650; }
@@ -979,12 +982,21 @@
       `Ci-dessous, le test sous ${s.n_shifted_conditions} éclairages modifiés : défauts détectés et fausses alertes sont toujours montrés ensemble.`;
     table.innerHTML = `<table><thead><tr><th>Méthode</th><th>Défauts détectés (rappel)</th><th>Fausses alertes (FPR)</th><th>F1</th><th>Écart de F1 avec le modèle d'origine</th></tr></thead><tbody>` +
       rows.map((r) => `<tr class="${r.method === s.selected_method ? "selected" : ""}"><td>${name(r.method)}</td><td>${ci(r, "recall")}</td><td>${ci(r, "fpr")}</td><td>${ci(r, "f1")}</td><td>${delta(r)}</td></tr>`).join("") +
-      `</tbody></table>`;
+      `</tbody></table>` +
+      `<details class="all-methods"><summary>Voir les ${s.test_overall.length} méthodes testées (B1, B2, B3 et leurs combinaisons)</summary>` +
+      `<table><thead><tr><th>Méthode</th><th>Rappel</th><th>FPR</th><th>F1</th></tr></thead><tbody>` +
+      [...s.test_overall].sort((a, b) => (b.f1 ?? -1) - (a.f1 ?? -1)).map((r) =>
+        `<tr class="${r.method === s.selected_method ? "selected" : ""}"><td>${r.method}</td><td>${pct(r.recall)}</td><td>${pct(r.fpr)}</td><td>${pct(r.f1)}</td></tr>`).join("") +
+      `</tbody></table><p class="hint">B1 garde autant de patchs que le modèle d'origine : la comparaison se fait à mémoire égale.</p></details>`;
     limits.hidden = false;
     limits.innerHTML = [
       `Fausses alertes visées : ${fmt(100 * s.alpha, 0)} % (au moins ${s.n_min_calibration} images normales de calibration).`,
       `Graines ${s.seeds.join(", ")} ; catégories ${s.categories.join(", ")} ; éclairages synthétiques.`,
       "Un écart dont l'intervalle contient 0 n'est pas un gain établi.",
+      ...(s.negative_results && s.negative_results.length ?
+        [`${s.negative_results.length} cas défavorables (catégorie × éclairage) sont listés dans le rapport, section « Résultats défavorables ».`] : []),
+      ...(s.exchangeability && s.exchangeability.length ?
+        ["Si la lumière continue de changer après la recalibration, les fausses alertes remontent : il faut recalibrer (rapport, section 13)."] : []),
     ].map((t) => `<li>${t}</li>`).join("");
     meta.textContent = `Calculé sur ${s.run.gpu || s.run.device}, commit ${String(s.run.git_commit || "").slice(0, 8)}. Détails : results/protocol/summary/REPORT.md`;
   }

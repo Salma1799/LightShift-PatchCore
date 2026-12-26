@@ -10,6 +10,9 @@ Un même extracteur (WideResNet50-2, couches layer2+layer3, voisinage 3x3, conca
                    celles de TOUS les patchs sources de la banque (avant coreset)
     flatfield      B2 (d), exploratoire, ciblé ombrage : chaque image est divisée par sa version très floue
                    (correction de champ plat), banque construite pareil
+    b1             B1 : banque construite sur les images de la banque + des copies à éclairage aléatoire,
+                   coreset de MÊME taille que Vanilla (budget mémoire égal)
+    b1_coral       B1 + B2 (b) : banque B1, puis alignement CORAL des patchs cibles sur les moments de la banque B1
 
 Score d'une image = distance au plus proche voisin du patch le plus éloigné de la banque (PatchCore,
 sans la repondération optionnelle d'anomalib). Carte = distances par patch, agrandies et lissées.
@@ -25,11 +28,15 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.protocol.b1 import FAMILIES, augment_images
+
 IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
 IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 LAYER_INDEX = {"layer1": 1, "layer2": 2, "layer3": 3, "layer4": 4}
-VARIANTS = ("vanilla", "instance_norm", "adabn", "coral", "flatfield")
-NEEDS_ADAPTATION = {"adabn", "coral"}
+VARIANTS = ("vanilla", "instance_norm", "adabn", "coral", "flatfield", "b1", "b1_coral")
+ALIGNMENT = {"vanilla": None, "instance_norm": "instance_norm", "adabn": "adabn", "coral": "coral",
+             "flatfield": "flatfield", "b1": None, "b1_coral": "coral"}
+NEEDS_ADAPTATION = {v for v, a in ALIGNMENT.items() if a in ("adabn", "coral")}
 
 
 # ===================================================================== pré-traitement image
@@ -95,6 +102,24 @@ class FeatureExtractor:
         return (x - IMAGENET_MEAN.to(self.device)) / IMAGENET_STD.to(self.device)
 
     @torch.no_grad()
+    def channel_stats(self, images: list, batch_size: int = 16) -> list:
+        """QR1 : moyenne et écart-type de chaque canal de chaque couche (caractéristiques brutes du réseau,
+        BatchNorm ImageNet), sur ces images. -> [(moyenne (C,), écart-type (C,)) par couche]."""
+        self.set_bn_state(self.imagenet_bn)
+        sums = None
+        n = 0
+        for i in range(0, len(images), batch_size):
+            feats = self.model(self._to_tensor(images[i:i + batch_size]))
+            cur = [(f.double().sum(dim=(0, 2, 3)), (f.double() ** 2).sum(dim=(0, 2, 3)), f.shape[0] * f.shape[2] * f.shape[3])
+                   for f in feats]
+            sums = cur if sums is None else [(a + c, b + d, m + k) for (a, b, m), (c, d, k) in zip(sums, cur)]
+        out = []
+        for s, ss, m in sums:
+            mean = s / m
+            out.append((mean.float().cpu(), torch.sqrt(torch.clamp(ss / m - mean ** 2, min=1e-12)).float().cpu()))
+        return out
+
+    @torch.no_grad()
     def embed(self, images: list, instance_norm: bool = False) -> torch.Tensor:
         """images RGB uint8 -> caractéristiques (B, H, W, C)."""
         feats = self.model(self._to_tensor(images))
@@ -120,10 +145,12 @@ def weights_fingerprint(model: nn.Module) -> str:
 
 
 # ===================================================================== banque mémoire
-def greedy_coreset(features: torch.Tensor, ratio: float, proj_dim: int = 128, seed: int = 0) -> torch.Tensor:
-    """Coreset k-center glouton (PatchCore) sur une projection aléatoire, calculé sur le même appareil."""
+def greedy_coreset(features: torch.Tensor, ratio: float, proj_dim: int = 128, seed: int = 0,
+                   k: int | None = None) -> torch.Tensor:
+    """Coreset k-center glouton (PatchCore) sur une projection aléatoire, calculé sur le même appareil.
+    `k` fixe directement le nombre de patchs gardés (budget égal pour B1), sinon k = ratio × n."""
     n = features.shape[0]
-    k = max(1, int(n * ratio))
+    k = max(1, int(n * ratio)) if k is None else max(1, int(k))
     if k >= n:
         return features
     g = torch.Generator(device="cpu").manual_seed(seed)
@@ -190,6 +217,8 @@ class PatchCoreModel:
     seed: int = 0
     map_sigma: float = 4.0
     coral_reg: float = 0.01
+    b1_copies: int = 2
+    b1_families: tuple = FAMILIES
     bank: torch.Tensor | None = None
     source_bn: list | None = None
     target_bn: list | None = None
@@ -202,17 +231,26 @@ class PatchCoreModel:
         if self.variant not in VARIANTS:
             raise ValueError(f"Variante inconnue : {self.variant} (attendu : {VARIANTS})")
 
+    @property
+    def align(self):
+        """Alignement B2 utilisé par cette variante (None, instance_norm, adabn, coral, flatfield)."""
+        return ALIGNMENT[self.variant]
+
+    @property
+    def uses_b1(self) -> bool:
+        return self.variant.startswith("b1")
+
     # --- préparation -------------------------------------------------------------------------
     def _prep(self, images):
-        return [flatfield(im) for im in images] if self.variant == "flatfield" else list(images)
+        return [flatfield(im) for im in images] if self.align == "flatfield" else list(images)
 
     def _embed(self, images):
-        return self.extractor.embed(self._prep(images), instance_norm=self.variant == "instance_norm")
+        return self.extractor.embed(self._prep(images), instance_norm=self.align == "instance_norm")
 
     def fit(self, bank_images: list, batch_size: int = 16, shared_bank: "PatchCoreModel | None" = None):
         t0 = time.perf_counter()
         ex = self.extractor
-        if self.variant == "adabn":
+        if self.align == "adabn":
             self.source_bn = ex.estimate_bn(self._prep(bank_images), batch_size)
         else:
             ex.set_bn_state(ex.imagenet_bn)
@@ -222,11 +260,18 @@ class PatchCoreModel:
                       for i in range(0, len(bank_images), batch_size))
             self.source_moments = patch_moments(chunks)
         else:
-            patches = torch.cat([self._embed(bank_images[i:i + batch_size]).flatten(0, 2)
-                                 for i in range(0, len(bank_images), batch_size)])
-            if self.variant == "coral":
+            pool = list(bank_images)
+            if self.uses_b1:
+                pool += augment_images(bank_images, self.b1_copies, self.b1_families, self.seed + 7919)
+            patches = torch.cat([self._embed(pool[i:i + batch_size]).flatten(0, 2)
+                                 for i in range(0, len(pool), batch_size)])
+            if self.align == "coral":
                 self.source_moments = patch_moments([patches])
-            self.bank = greedy_coreset(patches, self.coreset_ratio, self.proj_dim, self.seed)
+            # Budget égal : B1 garde autant de patchs que Vanilla (ratio appliqué aux seules images originales).
+            per_image = patches.shape[0] // len(pool)
+            k = int(per_image * len(bank_images) * self.coreset_ratio) if self.uses_b1 else None
+            self.extra["pool_patches"] = int(patches.shape[0])
+            self.bank = greedy_coreset(patches, self.coreset_ratio, self.proj_dim, self.seed, k=k)
             del patches
         self.fit_seconds = time.perf_counter() - t0
         return self
@@ -234,9 +279,9 @@ class PatchCoreModel:
     def adapt(self, adapt_images: list | None, batch_size: int = 16):
         """Règle l'état cible de B2 à partir d'images normales d'ADAPTATION (None = état source)."""
         ex = self.extractor
-        if self.variant == "adabn":
+        if self.align == "adabn":
             self.target_bn = self.source_bn if adapt_images is None else ex.estimate_bn(self._prep(adapt_images), batch_size)
-        elif self.variant == "coral":
+        elif self.align == "coral":
             if adapt_images is None:
                 self.coral = None
             else:
@@ -251,7 +296,7 @@ class PatchCoreModel:
     def score(self, images: list, batch_size: int = 8, with_maps: bool = True):
         """-> (scores (N,), cartes (N, S, S) ou None)."""
         ex = self.extractor
-        if self.variant == "adabn":
+        if self.align == "adabn":
             ex.set_bn_state(self.target_bn if self.target_bn is not None else self.source_bn)
         else:
             ex.set_bn_state(ex.imagenet_bn)
@@ -261,7 +306,7 @@ class PatchCoreModel:
             f = self._embed(images[i:i + batch_size])
             b, h, w, c = f.shape
             p = f.reshape(-1, c)
-            if self.variant == "coral" and self.coral is not None:
+            if self.align == "coral" and self.coral is not None:
                 mu_t, a, mu_s = self.coral
                 p = (p - mu_t) @ a + mu_s
             d = nearest_distance(p, self.bank).reshape(b, h, w)
@@ -287,8 +332,15 @@ def _gaussian(x: torch.Tensor, sigma: float) -> torch.Tensor:
     return F.conv2d(F.pad(x, (0, 0, r, r), mode="reflect"), k.view(1, 1, -1, 1))
 
 
+def model_kwargs(cfg: dict, seed: int) -> dict:
+    pc, b1 = cfg["patchcore"], cfg.get("b1", {})
+    return dict(coreset_ratio=pc["coreset_ratio"], proj_dim=pc.get("coreset_projection_dim", 128), seed=seed,
+                map_sigma=pc.get("map_sigma", 4), coral_reg=cfg.get("b2", {}).get("coral_reg", 0.01),
+                b1_copies=b1.get("copies", 2), b1_families=tuple(b1.get("families", FAMILIES)))
+
+
 def build_models(cfg: dict, variants, bank_images: list, seed: int, device=None, extractor=None):
-    """Construit Vanilla + les variantes B2 demandées. AdaBN a son propre extracteur (état BatchNorm
+    """Construit Vanilla + les variantes demandées (B2, B1). AdaBN a son propre extracteur (état BatchNorm
     différent) ; les autres partagent le même ; CORAL partage la banque de Vanilla."""
     pc = cfg["patchcore"]
     torch.manual_seed(seed)
@@ -296,9 +348,8 @@ def build_models(cfg: dict, variants, bank_images: list, seed: int, device=None,
                                            cfg["data"]["image_size"])
     models = {}
     for v in ["vanilla"] + [v for v in variants if v != "vanilla"]:
-        ex = copy.deepcopy(shared) if v == "adabn" else shared
-        m = PatchCoreModel(v, ex, pc["coreset_ratio"], pc.get("coreset_projection_dim", 128), seed,
-                           pc.get("map_sigma", 4), cfg.get("b2", {}).get("coral_reg", 0.01))
+        ex = copy.deepcopy(shared) if ALIGNMENT[v] == "adabn" else shared
+        m = PatchCoreModel(v, ex, **model_kwargs(cfg, seed))
         m.fit(bank_images, shared_bank=models.get("vanilla"))
         models[v] = m
     return models

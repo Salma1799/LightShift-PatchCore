@@ -5,7 +5,7 @@ Les chiffres finaux viennent de `results/protocol/summary/REPORT.md`, produit pa
 `notebooks/protocole_kaggle.ipynb` ; ce document ne contient aucun résultat inventé.
 
 > **Statut** : protocole, code, tests et interface prêts. Les résultats chiffrés sur MVTec AD
-> seront ajoutés après l'exécution du notebook sur GPU (Kaggle).
+> seront ajoutés après l'exécution du notebook sur GPU (Colab ou Kaggle).
 
 ## Remarques sur la version rendue
 
@@ -15,7 +15,7 @@ Les chiffres finaux viennent de `results/protocol/summary/REPORT.md`, produit pa
 | Recalibrer sur des images normales distinctes | B3 = calibration conforme sur la partition `calibration`, éclairée comme la condition cible. Jamais d'image de test dans le calcul | `src/protocol/conformal.py`, `docs/PROTOCOLE.md` §4 |
 | Fournir la version B3 et ses résultats (le README ne décrit que la baseline) | B3 est évalué sur toutes les conditions, avec rappel, FPR, F1 et intervalles ; il est aussi une méthode de l'interface (même modèle, limite recalculée) | `REPORT.md` §2–3, `/study`, bouton « B3 » |
 | F1 historique non indépendant | Il est conservé uniquement comme référence historique, signalé comme tel. Les F1 du protocole sont calculés sur un test jamais utilisé pour fixer une limite ni choisir une méthode | `docs/BASELINE.md`, `REPORT.md` |
-| Seulement 3 catégories d'objets | Gardé (contrainte du sujet) et écrit dans les limites. Le code accepte d'autres catégories via `configs/protocol.yaml` | `REPORT.md` « Limites » |
+| Seulement 3 catégories d'objets | Ajout d'une **texture**, carpet (4 catégories). Résultats par catégorie dans `summary_by_category.csv` ; autres catégories possibles en une ligne de `configs/protocol.yaml` | `configs/protocol.yaml`, `REPORT.md` |
 | Répétitions, intervalles et résultats B3 à expliciter | 3 graines (42, 123, 456), moyenne ± écart-type, bootstrap apparié à 95 % (2000 tirages) sur les mêmes images pour toutes les méthodes | `REPORT.md` §2–4 |
 
 ## Prochaines étapes demandées
@@ -25,7 +25,7 @@ avant l'augmentation.** Fait : `bank` / `adapt` / `calibration` (depuis `train/g
 `validation` / `test` (depuis `test`, stratifié par défaut), par image d'origine, avant toute
 transformation, pour chaque graine, avec manifeste et empreintes. Voir `docs/PROTOCOLE.md` §1.
 
-**2. Réévaluer Vanilla, B3, B2 et B2+B3 avec un protocole commun.** Fait dans le code : un seul
+**2. Réévaluer Vanilla, B3, B2 et B2+B3 avec un protocole commun.** Fait dans le code, avec B1 en plus : un seul
 extracteur (WRN50-2, 256 px), un seul calcul de limite, une seule fonction de métriques, les
 mêmes images pour toutes les méthodes. B2 est décliné en Instance Norm, AdaBN, CORAL et
 Flat-field, chacun avec et sans B3. Deux corrections par rapport à la première version de B2 :
@@ -52,11 +52,23 @@ gradients spatiaux, présentée comme exploratoire.
 | Test d'intégration avec de vrais artefacts | `tests/protocol/test_end_to_end.py` : protocole complet sur un faux MVTec, puis l'app chargée sur ces artefacts |
 | README racine avec statut, résultats et liens | Nouveau `README.md` ; l'ancien est dans `docs/BASELINE.md` |
 | Reproductibilité Docker | `INSTALL_PROTOCOL=true MODEL_BACKEND=protocol docker compose up --build` pour le mode protocole ; CI : tests app, tests protocole, construction Docker |
+| B1 comparé à budget mémoire égal (EQ04, EQ06, EQ11, EQ15) | B1 ajouté : banque construite sur les images + copies à éclairage aléatoire, coreset de **même taille** que Vanilla (vérifié par un test) ; seul, avec B3 et avec CORAL |
+| Ablations : couches, coreset, nombre d'images cibles (EQ01, EQ14 ; sujet §4.5) | `src/protocol/ablations.py` sur la validation : couches 2 / 3 / 2+3, coreset 1-10-25 % avec et sans B1, n = 1 à toutes pour B2, familles de B1 une à une |
+| B1 ne doit pas profiter d'avoir « vu » l'éclairage testé | Ablation « B1 sans la famille testée » (leave-one-family-out) |
+| Hypothèses à formuler avant les expériences (sujet §5) | `docs/HYPOTHESES.md`, poussé **avant** l'exécution sur GPU, avec ce qui réfuterait chaque hypothèse |
+| Échangeabilité de B3 (EQ03, EQ01 ; sujet §5) | Section du rapport : limite calibrée sous l'intensité 1, utilisée quand l'éclairage passe à 2 et 3, comparée à une limite recalibrée |
+| Présenter les résultats négatifs (EQ03, EQ08) | Section « Résultats défavorables » générée automatiquement, avec les FPR pour juger le compromis |
+| Comparer à rappel comparable (EQ02) | Colonne « FPR à rappel 90 % » ; AP ajoutée |
+| QR1 et QR2 du sujet | Dérive des statistiques de canal par couche + corrélation de Spearman ; tableau AUROC contre F1 source / B3 / oracle |
+| Mémoire totale, pas seulement la banque (EQ02) | Pic mémoire GPU par catégorie et pic de RAM du processus ; temps de calibration B3 |
+| Démonstration accessible sans hébergement (EQ10) | Vidéo explicative de 3 min dans `docs/video/`, guide `docs/REPRODUIRE.md` (Colab, Kaggle, local) |
 
 ## Limites qui restent
 
-- Trois catégories d'objets, aucune texture.
+- Quatre catégories seulement (trois objets, une texture).
 - Éclairages synthétiques ; pas d'éclairage réel (MVTec AD 2 serait l'étape suivante).
+- Pas de comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation) ni d'adaptateur B4 (optionnel).
+- Les augmentations de B1 ressemblent aux éclairages testés : seule l'ablation sans la famille testée mesure une vraie invariance.
 - Les graines font varier à la fois le découpage et le coreset.
 - Les intervalles bootstrap gardent les limites fixes : la variabilité due à la calibration est
   étudiée à part (QR4).
