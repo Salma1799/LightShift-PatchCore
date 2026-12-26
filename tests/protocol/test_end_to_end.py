@@ -21,7 +21,7 @@ def run(tmp_path_factory):
     cfg = load_config(None, {
         "data.root": str(root), "data.categories": ["screw"], "data.image_size": 64,
         "splits.out_dir": str(tmp / "splits"), "splits.seeds": [42, 123],
-        "shifts.names": ["brightness", "shading"], "shifts.severities": [3],
+        "shifts.names": ["brightness", "shading"], "shifts.severities": [1, 3],
         "patchcore.backbone": "resnet18", "patchcore.pretrained": False, "patchcore.coreset_projection_dim": 16,
         "patchcore.map_sigma": 1, "decision.alpha": 0.2, "decision.n_curve": [3, 5], "decision.n_curve_draws": 3,
         "statistics.bootstrap": 30, "costs.latency_warmup": 1, "costs.latency_repeats": 2,
@@ -131,3 +131,52 @@ def test_app_protocol_thresholds_match_analysis(run):
     b3 = b[(b.method == "B3") & (b.seed == 42) & (b.condition == "shading_s3")].threshold.iloc[0]
     assert model.default_threshold("screw", "baseline") == pytest.approx(van)
     assert model.auto_threshold("screw", "b3", ("shading", 3)) == pytest.approx(b3)
+
+
+def test_b1_methods_and_new_analyses_are_reported(run):
+    out, _ = run
+    summary = json.loads((out / "summary" / "study_summary.json").read_text())
+    for m in ["Vanilla", "B3", "B1", "B1+B3", "B1+B2-CORAL", "B1+B2-CORAL+B3", "B2-CORAL+B3"]:
+        assert m in summary["methods"], m
+    for f in ["feature_drift.csv", "summary/qr1_drift_correlation.csv", "summary/qr2_ranking_vs_calibration.csv",
+              "summary/exchangeability.csv", "summary/negative_results.csv"]:
+        assert (out / f).exists(), f
+    exch = pd.read_csv(out / "summary" / "exchangeability.csv")
+    assert set(exch.calibrated_on) == {"intensité 1", "même intensité"} and set(exch.tested_on) == {"intensité 3"}
+    b = pd.read_csv(out / "summary" / "metrics_by_block.csv")
+    assert b.ap.notna().any() and b.fpr_at_recall90.notna().any()
+    report = (out / "summary" / "REPORT.md").read_text()
+    for title in ["QR1", "QR2", "Résultats défavorables", "dérive"]:
+        assert title in report
+
+
+def test_b1_keeps_the_same_memory_budget_as_vanilla(run):
+    out, _ = run
+    c = pd.read_csv(out / "costs.csv").set_index(["seed", "category", "variant"]).bank_patches
+    for seed in (42, 123):
+        assert c[(seed, "screw", "b1")] == c[(seed, "screw", "vanilla")] == c[(seed, "screw", "b1_coral")]
+
+
+@pytest.mark.parametrize("method", ["B1+B3", "B1+B2-CORAL+B3"])
+def test_app_reproduces_b1_methods(run, method):
+    """L'application exécute vraiment B1 (et l'alignement CORAL sur la banque B1) : mêmes scores que l'étude."""
+    import cv2
+    from app.models.protocol_backend import ProtocolModel, parse_method
+    from src.protocol.splits import read_split
+
+    out, cfg = run
+    model = ProtocolModel(out, 42, ["screw"], splits_dir=cfg["splits"]["out_dir"])
+    model.lightshift = parse_method(method)
+    variant = model.lightshift[0]
+    scores = pd.read_csv(out / "scores.csv.gz")
+    row = next(r for r in read_split(__import__("pathlib").Path(cfg["splits"]["out_dir"]) / "seed_42" / "screw.csv")
+               if r["role"] == "test" and r["label"] == 0)
+    rgb = cv2.cvtColor(cv2.imread(row["path"]), cv2.COLOR_BGR2RGB)
+    for cond, name in [((None, None), "clean"), (("shading", 3), "shading_s3")]:
+        expected = scores[(scores.seed == 42) & (scores.variant == variant) & (scores.state == "adapted") &
+                          (scores.condition == name) & (scores.image_id == row["image_id"])].score.iloc[0]
+        assert model.predict(rgb, "screw", "lightshift", cond).score == pytest.approx(expected, rel=1e-4, abs=1e-5)
+        exp_thr = conformal_threshold(scores[(scores.seed == 42) & (scores.variant == variant) & (scores.role == "calibration") &
+                                             (scores.state == "adapted") & (scores.condition == name)].score.to_numpy(),
+                                      cfg["decision"]["alpha"])
+        assert model.auto_threshold("screw", "lightshift", cond) == pytest.approx(exp_thr)

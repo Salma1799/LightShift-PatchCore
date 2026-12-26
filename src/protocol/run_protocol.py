@@ -12,7 +12,8 @@ publié peut donc être recalculé sans relancer le GPU.
 Sorties (results/protocol/) :
     scores.csv.gz        une ligne par image × condition × variante × état (source/adapté)
     pixel_metrics.csv    AU-PRO et AUROC pixel par graine × catégorie × condition × variante × rôle
-    costs.csv            temps de construction, taille de banque, latence p50/p95 par image
+    costs.csv            temps de construction, taille de banque, latence p50/p95 par image, pic mémoire GPU
+    feature_drift.csv    QR1 : dérive des statistiques de canal (moyenne, écart-type) par couche et par condition
     run_info.json        configuration, versions, appareil, empreintes des partitions
     artifacts/seed_<s>/<category>.pt   banques et calibrations pour l'application (option --artifacts)
 """
@@ -31,7 +32,7 @@ import torch
 from src.protocol.config import REPO_ROOT, condition_name, conditions, load_config
 from src.protocol.data import apply_shift_rgb, load_mask, load_rgb
 from src.protocol.metrics import au_pro, pixel_auroc
-from src.protocol.patchcore import NEEDS_ADAPTATION, FeatureExtractor, build_models
+from src.protocol.patchcore import ALIGNMENT, NEEDS_ADAPTATION, FeatureExtractor, build_models
 from src.protocol.splits import build_split, read_split, split_fingerprint, split_path, write_split
 
 
@@ -64,8 +65,24 @@ def _latency(model, image, warmup, repeats, device) -> dict:
             "latency_mean_ms": float(np.mean(times)), "latency_repeats": repeats, "latency_warmup": warmup}
 
 
+def all_variants(cfg) -> list:
+    """Variantes évaluées en plus de Vanilla : B2 (configs b2.variants) et B1 (configs b1.variants)."""
+    return list(cfg["b2"]["variants"]) + list(cfg.get("b1", {}).get("variants", []))
+
+
+def drift_rows(ref: list, cur: list, layers, base: dict) -> list:
+    """QR1 : dérive moyenne des statistiques de canal d'une couche entre l'éclairage d'origine et la condition."""
+    rows = []
+    for layer, (m0, s0), (m1, s1) in zip(layers, ref, cur):
+        mean_shift = float(((m1 - m0).abs() / (s0 + 1e-6)).mean())
+        std_log_ratio = float((torch.log((s1 + 1e-6) / (s0 + 1e-6))).abs().mean())
+        rows.append({**base, "layer": layer, "mean_shift": mean_shift, "std_log_ratio": std_log_ratio,
+                     "drift": mean_shift + std_log_ratio})
+    return rows
+
+
 def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixel_rows, cost_rows,
-                 artifacts_dir=None, log=print):
+                 artifacts_dir=None, log=print, drift_out=None):
     size = cfg["data"]["image_size"]
     part = load_partition(cfg, seed, category)
     by_role = {r: [row for row in part if row["role"] == r] for r in ("bank", "adapt", "calibration", "validation", "test")}
@@ -76,6 +93,8 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
     log(f"  [{category}] banque={len(imgs['bank'])} adaptation={len(imgs['adapt'])} calibration={len(imgs['calibration'])} "
         f"validation={len(imgs['validation'])} test={len(imgs['test'])}")
 
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
     t0 = time.perf_counter()
     models = build_models(cfg, variants, imgs["bank"], seed, extractor=extractor)
     log(f"  [{category}] banques construites en {time.perf_counter() - t0:.0f} s")
@@ -103,17 +122,24 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
                           "bank_patches": int(m.bank.shape[0]), "bank_dim": int(m.bank.shape[1]),
                           "bank_mb": m.bank_megabytes(), "fit_seconds": m.fit_seconds, **lat})
 
+    ref_stats = extractor.channel_stats(imgs["calibration"]) if drift_out is not None else None
     for cond in conds:
         t1 = time.perf_counter()
         shifted = {role: [apply_shift_rgb(im, *cond) for im in imgs[role]] for role in ("adapt", "calibration", "validation", "test")}
+        if drift_out is not None:
+            drift_out.extend(drift_rows(ref_stats, extractor.channel_stats(shifted["calibration"]), extractor.layers,
+                                        {"seed": seed, "category": category, "condition": condition_name(*cond),
+                                         "shift": cond[0] or "none", "severity": cond[1] or 0}))
         for v, m in models.items():
             ta = time.perf_counter()
             m.adapt(shifted["adapt"] if v in NEEDS_ADAPTATION else None)
             adapt_s = time.perf_counter() - ta
+            tc = time.perf_counter()
             s, _ = m.score(shifted["calibration"], with_maps=False)
+            calib_s = time.perf_counter() - tc
             emit(by_role["calibration"], s, v, "adapted", cond, "calibration")
             art["variants"][v]["target_calibration_scores"][condition_name(*cond)] = s.tolist()
-            if v == "adabn" and m.target_bn is not None:
+            if ALIGNMENT[v] == "adabn" and m.target_bn is not None:
                 art["variants"][v]["adabn_bn"][condition_name(*cond)] = [(a.cpu(), b.cpu()) for a, b in m.target_bn]
             for role in ("validation", "test"):
                 s, maps = m.score(shifted[role], with_maps=True)
@@ -121,17 +147,25 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
                 pixel_rows.append({"seed": seed, "category": category, "condition": condition_name(*cond),
                                    "shift": cond[0] or "none", "severity": cond[1] or 0, "variant": v, "role": role,
                                    "au_pro": au_pro(masks[role], maps, cfg["statistics"].get("au_pro_fpr_limit", 0.3)),
-                                   "pixel_auroc": pixel_auroc(masks[role], maps), "adapt_seconds": adapt_s})
+                                   "pixel_auroc": pixel_auroc(masks[role], maps), "adapt_seconds": adapt_s,
+                                   "calibration_seconds": calib_s, "n_calibration": len(shifted["calibration"])})
         log(f"  [{category}] {condition_name(*cond):22s} {time.perf_counter() - t1:5.1f} s")
+
+    peak = torch.cuda.max_memory_allocated() / 2**20 if torch.cuda.is_available() else None
+    for row in cost_rows:
+        if row["seed"] == seed and row["category"] == category:
+            row["peak_gpu_mb_category"] = peak
 
     if artifacts_dir is not None:
         art["banks"] = {v: m.bank.detach().cpu() for v, m in models.items() if v != "coral"}
         art["source_bn"] = {v: [(a.cpu(), b.cpu()) for a, b in m.source_bn]
                             for v, m in models.items() if m.source_bn is not None}
-        art["coral_source"] = ({"mean": models["coral"].source_moments.mean.cpu(), "cov": models["coral"].source_moments.cov.cpu()}
-                               if "coral" in models else None)
+        art["coral_sources"] = {v: {"mean": m.source_moments.mean.cpu(), "cov": m.source_moments.cov.cpu()}
+                                for v, m in models.items() if m.align == "coral" and m.source_moments is not None}
+        art["coral_source"] = art["coral_sources"].get("coral")            # compatibilité
+        art["b1"] = cfg.get("b1", {})
         art["config"] = {"image_size": cfg["data"]["image_size"], "patchcore": cfg["patchcore"], "b2": cfg.get("b2", {}),
-                         "alpha": cfg["decision"]["alpha"]}
+                         "b1": cfg.get("b1", {}), "alpha": cfg["decision"]["alpha"]}
         art["weights_fingerprint"] = extractor.weights_fingerprint
         out = Path(artifacts_dir) / f"seed_{seed}"
         out.mkdir(parents=True, exist_ok=True)
@@ -140,6 +174,14 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     return part
+
+
+def _peak_ram_mb():
+    try:
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024      # Linux : kilo-octets
+    except Exception:
+        return None
 
 
 def _git_commit() -> str:
@@ -184,19 +226,19 @@ def main(argv=None):
     out = _abs(cfg["output"]["dir"])
     out.mkdir(parents=True, exist_ok=True)
     conds = conditions(cfg)
-    variants = cfg["b2"]["variants"]
+    variants = all_variants(cfg)
     pc = cfg["patchcore"]
     extractor = FeatureExtractor(pc["backbone"], pc["layers"], pc.get("pretrained", True), args.device, cfg["data"]["image_size"])
     print(f"Appareil : {extractor.device} | graines {cfg['splits']['seeds']} | catégories {cfg['data']['categories']} | "
           f"{len(conds)} conditions | variantes vanilla + {variants}")
 
-    out_rows, pixel_rows, cost_rows, fingerprints = [], [], [], {}
+    out_rows, pixel_rows, cost_rows, drift, fingerprints = [], [], [], [], {}
     t0 = time.perf_counter()
     for seed in cfg["splits"]["seeds"]:
         print(f"\n=== graine {seed} ===")
         for cat in cfg["data"]["categories"]:
             part = run_category(cfg, seed, cat, conds, variants, extractor, out_rows, pixel_rows, cost_rows,
-                                artifacts_dir=out / "artifacts" if args.artifacts else None)
+                                artifacts_dir=out / "artifacts" if args.artifacts else None, drift_out=drift)
             fingerprints[f"seed_{seed}/{cat}"] = split_fingerprint(part)
 
     cols = ["seed", "category", "condition", "shift", "severity", "variant", "state", "role", "image_id",
@@ -204,11 +246,14 @@ def main(argv=None):
     pd.DataFrame(out_rows, columns=cols).to_csv(out / "scores.csv.gz", index=False)
     pd.DataFrame(pixel_rows).to_csv(out / "pixel_metrics.csv", index=False)
     pd.DataFrame(cost_rows).to_csv(out / "costs.csv", index=False)
+    pd.DataFrame(drift).to_csv(out / "feature_drift.csv", index=False)
     info = {"config": cfg, "conditions": [condition_name(*c) for c in conds], "split_fingerprints": fingerprints,
             "device": str(extractor.device),
             "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
             "python": platform.python_version(), "torch": torch.__version__,
             "timm": __import__("timm").__version__, "git_commit": _git_commit(),
+            "peak_ram_mb": _peak_ram_mb(),
+            "peak_gpu_mb": torch.cuda.max_memory_allocated() / 2**20 if torch.cuda.is_available() else None,
             "duration_minutes": round((time.perf_counter() - t0) / 60, 1)}
     (out / "run_info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(f"\n✓ Terminé en {info['duration_minutes']} min. Scores : {out / 'scores.csv.gz'} ({len(out_rows)} lignes)")

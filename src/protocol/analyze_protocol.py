@@ -5,6 +5,8 @@ Méthodes comparées (même modèle, mêmes images) :
     B3                 PatchCore, seuil conforme recalculé sur la CALIBRATION sous l'éclairage évalué
     B2-<v>             variante B2 adaptée, seuil source (calibration sous éclairage d'origine)
     B2-<v>+B3          variante B2 adaptée, seuil conforme sous l'éclairage évalué
+    B1, B1+B3          banque invariante (budget égal), seuil source / seuil conforme sous l'éclairage évalué
+    B1+B2-CORAL(+B3)   banque B1 puis alignement CORAL
     Oracle (diagnostic) meilleur F1 possible en choisissant le seuil SUR le test : borne, jamais utilisable
 
 La méthode finale est choisie sur la VALIDATION avec la règle fixée dans configs/protocol.yaml,
@@ -23,19 +25,27 @@ import pandas as pd
 
 from src.protocol.config import REPO_ROOT, load_config
 from src.protocol.conformal import conformal_rank, conformal_threshold, min_calibration_size
-from src.protocol.metrics import auroc, confusion, oracle_f1
+from src.protocol.metrics import auroc, average_precision, confusion, fpr_at_recall, oracle_f1
 
 BLOCK = ["seed", "category", "condition", "shift", "severity"]
-VARIANT_LABEL = {"instance_norm": "Instance Norm", "adabn": "AdaBN", "coral": "CORAL", "flatfield": "Flat-field"}
+METHOD_BASE = {"instance_norm": "B2-Instance Norm", "adabn": "B2-AdaBN", "coral": "B2-CORAL", "flatfield": "B2-Flat-field",
+               "b1": "B1", "b1_coral": "B1+B2-CORAL"}
+METRICS = ("recall", "fpr", "f1", "auroc", "ap", "fpr_at_recall90", "calibration_gap")
 
 
 def method_specs(variants: list[str]) -> list[dict]:
     specs = [{"method": "Vanilla", "variant": "vanilla", "threshold": "source"},
              {"method": "B3", "variant": "vanilla", "threshold": "target"}]
     for v in variants:
-        specs.append({"method": f"B2-{VARIANT_LABEL.get(v, v)}", "variant": v, "threshold": "source"})
-        specs.append({"method": f"B2-{VARIANT_LABEL.get(v, v)}+B3", "variant": v, "threshold": "target"})
+        base = METHOD_BASE.get(v, v)
+        specs.append({"method": base, "variant": v, "threshold": "source"})
+        specs.append({"method": f"{base}+B3", "variant": v, "threshold": "target"})
     return specs
+
+
+def evaluated_variants(run_cfg: dict, present) -> list[str]:
+    wanted = list(run_cfg["b2"]["variants"]) + list(run_cfg.get("b1", {}).get("variants", []))
+    return [v for v in wanted if v in set(present)]
 
 
 # ===================================================================== décisions par bloc
@@ -58,7 +68,9 @@ def compute_decisions(scores: pd.DataFrame, alpha: float, variants: list[str]):
             block_rows.append({"method": spec["method"], "variant": spec["variant"], "threshold_type": spec["threshold"],
                                "seed": seed, "category": cat, "condition": cond, "shift": shift, "severity": sev,
                                "role": role, "threshold": thr, "n_calibration": len(cal_scores),
-                               "threshold_finite": math.isfinite(thr), "auroc": auroc(y, s), **c.as_dict()})
+                               "threshold_finite": math.isfinite(thr), "auroc": auroc(y, s),
+                               "ap": average_precision(y, s), "fpr_at_recall90": fpr_at_recall(y, s, 0.9),
+                               "calibration_gap": c.fpr - alpha, **c.as_dict()})
             image_rows.append(pd.DataFrame({"method": spec["method"], "seed": seed, "category": cat, "condition": cond,
                                             "role": role, "image_id": g.image_id.to_numpy(), "defect_type": g.defect_type.to_numpy(),
                                             "label": y, "score": s, "threshold": thr, "predicted_defect": (s > thr).astype(int)}))
@@ -67,12 +79,13 @@ def compute_decisions(scores: pd.DataFrame, alpha: float, variants: list[str]):
         seed, cat, cond, shift, sev, role = key
         block_rows.append({"method": "Oracle (diagnostic)", "variant": "vanilla", "threshold_type": "oracle",
                            "seed": seed, "category": cat, "condition": cond, "shift": shift, "severity": sev, "role": role,
-                           "f1": oracle_f1(g.label, g.score), "auroc": auroc(g.label, g.score)})
+                           "f1": oracle_f1(g.label, g.score), "auroc": auroc(g.label, g.score),
+                           "ap": average_precision(g.label, g.score)})
     return pd.DataFrame(block_rows), pd.concat(image_rows, ignore_index=True)
 
 
 # ===================================================================== agrégats et intervalles
-def summarize(blocks: pd.DataFrame, by: list[str], metrics=("recall", "fpr", "f1", "auroc")) -> pd.DataFrame:
+def summarize(blocks: pd.DataFrame, by: list[str], metrics=METRICS) -> pd.DataFrame:
     """Moyenne sur les blocs pour chaque graine, puis moyenne ± écart-type entre graines."""
     per_seed = blocks.groupby(by + ["seed"])[list(metrics) + ["fn", "fp"]].mean().reset_index()
     agg = per_seed.groupby(by).agg(**{f"{m}_mean": (m, "mean") for m in metrics},
@@ -188,6 +201,105 @@ def worked_example(scores: pd.DataFrame, images: pd.DataFrame, alpha: float, see
     return "\n".join(lines)
 
 
+def by_cat_shift(shifted_blocks: pd.DataFrame) -> pd.DataFrame:
+    return summarize(shifted_blocks, ["method", "role", "category", "shift"])
+
+
+def qr1_correlation(results_dir: Path, blocks: pd.DataFrame, pix: pd.DataFrame) -> pd.DataFrame:
+    """QR1 : corrélation de Spearman entre la dérive des statistiques de canal (par couche) et la baisse de
+    performance de Vanilla (AUROC, F1 au seuil source, AU-PRO) par rapport à l'éclairage d'origine."""
+    from scipy.stats import spearmanr
+    path = results_dir / "feature_drift.csv"
+    if not path.exists() or path.stat().st_size == 0:
+        return pd.DataFrame()
+    drift = pd.read_csv(path)
+    if drift.empty:
+        return pd.DataFrame()
+    key = ["seed", "category", "condition"]
+    v = blocks[(blocks.method == "Vanilla") & (blocks.role == "test")][key + ["auroc", "f1"]]
+    p = pix[(pix.variant == "vanilla") & (pix.role == "test")][key + ["au_pro"]]
+    perf = v.merge(p, on=key, how="left")
+    ref = perf[perf.condition == "clean"].set_index(["seed", "category"])
+    perf = perf[perf.condition != "clean"].copy()
+    for m in ("auroc", "f1", "au_pro"):
+        perf[f"{m}_drop"] = ref[m].reindex(pd.MultiIndex.from_frame(perf[["seed", "category"]])).to_numpy() - perf[m].to_numpy()
+    d = drift[drift.condition != "clean"].merge(perf, on=key)
+    rows = []
+    for layer, g in d.groupby("layer"):
+        for m in ("auroc_drop", "f1_drop", "au_pro_drop"):
+            ok = g[["drift", m]].dropna()
+            if len(ok) >= 3 and ok["drift"].nunique() > 1 and ok[m].nunique() > 1:
+                rho, pval = spearmanr(ok["drift"], ok[m])
+            else:
+                rho, pval = float("nan"), float("nan")
+            rows.append({"layer": layer, "performance_drop": m, "spearman_rho": rho, "p_value": pval, "n_blocks": len(ok),
+                         "drift_mean": float(g.drift.mean())})
+    return pd.DataFrame(rows)
+
+
+def qr2_table(by_shift: pd.DataFrame, clean: pd.DataFrame) -> pd.DataFrame:
+    """QR2 : ranking (AUROC, indépendante du seuil) contre calibration (F1 au seuil source, B3, oracle)."""
+    t = by_shift[by_shift.role == "test"]
+    c = clean[clean.role == "test"].set_index("method")
+    rows = []
+    for shift, g in t.groupby("shift"):
+        g = g.set_index("method")
+        get = lambda m, k: float(g.loc[m, k]) if m in g.index else float("nan")
+        rows.append({"shift": shift,
+                     "auroc_clean": float(c.loc["Vanilla", "auroc_mean"]) if "Vanilla" in c.index else float("nan"),
+                     "auroc_shifted": get("Vanilla", "auroc_mean"),
+                     "f1_source_threshold": get("Vanilla", "f1_mean"), "f1_b3": get("B3", "f1_mean"),
+                     "f1_oracle": get("Oracle (diagnostic)", "f1_mean")})
+    d = pd.DataFrame(rows)
+    if not d.empty:
+        d["auroc_drop"] = d.auroc_clean - d.auroc_shifted
+        d["f1_gap_source_vs_oracle"] = d.f1_oracle - d.f1_source_threshold
+    return d
+
+
+def exchangeability(scores: pd.DataFrame, alpha: float, methods: list[tuple[str, str]]) -> pd.DataFrame:
+    """Limite de la garantie de B3 : seuil calibré sous l'intensité 1 d'une famille d'éclairage, appliqué
+    quand l'éclairage continue de dériver (intensités 2 et 3), comparé au seuil calibré sur place."""
+    cal = scores[(scores.role == "calibration") & (scores.state == "adapted")]
+    test = scores[(scores.role == "test") & (scores.state == "adapted")]
+    rows = []
+    for method, variant in methods:
+        c = cal[cal.variant == variant].groupby(["seed", "category", "shift", "severity"]).score.apply(np.asarray)
+        t = test[test.variant == variant]
+        for (seed, cat, shift, sev), g in t[t.severity > 1].groupby(["seed", "category", "shift", "severity"]):
+            if (seed, cat, shift, 1) not in c.index:
+                continue
+            y, s = g.label.to_numpy(), g.score.to_numpy()
+            for calibrated_on, pool in (("intensité 1", c[(seed, cat, shift, 1)]), ("même intensité", c[(seed, cat, shift, sev)])):
+                cf = confusion(y, s, conformal_threshold(pool, alpha))
+                rows.append({"method": method, "seed": seed, "category": cat, "shift": shift, "tested_on": f"intensité {sev}",
+                             "calibrated_on": calibrated_on, "fpr": cf.fpr, "recall": cf.recall, "f1": cf.f1})
+    return pd.DataFrame(rows)
+
+
+def negative_results(cat_shift: pd.DataFrame, selected: str, tol: float = 0.05) -> pd.DataFrame:
+    """Cas (catégorie, éclairage) du test où la méthode retenue fait moins bien que Vanilla ou B3 de plus de
+    `tol` en rappel ou en F1 : ils sont listés dans le rapport, pas cachés."""
+    t = cat_shift[cat_shift.role == "test"]
+    sel = t[t.method == selected].set_index(["category", "shift"])
+    rows = []
+    # Face à Vanilla, seul le F1 est comparé : Vanilla signale presque tout sous un nouvel éclairage, son rappel
+    # élevé s'accompagne d'un FPR élevé. Face à B3 (même niveau de fausses alertes visé), rappel et F1.
+    for ref, metrics in (("Vanilla", ("f1_mean",)), ("B3", ("recall_mean", "f1_mean"))):
+        if ref == selected:
+            continue
+        r = t[t.method == ref].set_index(["category", "shift"])
+        for key in sel.index.intersection(r.index):
+            for m in metrics:
+                delta = float(sel.loc[key, m] - r.loc[key, m])
+                if delta < -tol:
+                    rows.append({"category": key[0], "shift": key[1], "versus": ref, "metric": m.removesuffix("_mean"),
+                                 "selected": float(sel.loc[key, m]), "reference": float(r.loc[key, m]), "delta": delta,
+                                 "fpr_selected": float(sel.loc[key, "fpr_mean"]), "fpr_reference": float(r.loc[key, "fpr_mean"])})
+    return pd.DataFrame(rows, columns=["category", "shift", "versus", "metric", "selected", "reference", "delta",
+                                       "fpr_selected", "fpr_reference"])
+
+
 def _json_safe(x):
     """JSON strict : NaN / infini -> null, types numpy -> types Python."""
     if isinstance(x, dict):
@@ -226,7 +338,7 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     info = json.loads((results_dir / "run_info.json").read_text(encoding="utf-8"))
     run_cfg = info.get("config", cfg)
     alpha = cfg["decision"]["alpha"]
-    variants = [v for v in run_cfg["b2"]["variants"] if v in set(scores.variant)]
+    variants = evaluated_variants(run_cfg, scores.variant.unique())
     st = cfg["statistics"]
 
     blocks, images = compute_decisions(scores, alpha, variants)
@@ -246,7 +358,7 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     selected, sel_table = select_on_validation(blocks, alpha, cfg["decision"].get("selection_fpr_margin", 0.05))
     sel_table.to_csv(out / "selection_validation.csv", index=False)
 
-    core = ["Vanilla", "B3"] + [m for m in sorted(set(images.method)) if m.startswith("B2-")]
+    core = [sp["method"] for sp in method_specs(variants)]
     shifted_imgs = images[images.condition != "clean"]
     boot_test = bootstrap_methods(shifted_imgs, core, "test", st["bootstrap"], st["confidence"], reference="Vanilla")
     boot_b3 = bootstrap_methods(shifted_imgs, ["B3", selected] if selected != "B3" else ["B3"], "test",
@@ -287,10 +399,23 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     pixel_summary.to_csv(out / "summary_pixel.csv", index=False)
     pixel_by_shift.to_csv(out / "summary_pixel_by_shift.csv", index=False)
     costs = pd.read_csv(results_dir / "costs.csv")
-    cost_summary = costs.groupby("variant")[["bank_mb", "fit_seconds", "latency_p50_ms", "latency_p95_ms"]].mean().reset_index()
-    adapt_cost = pix.groupby("variant").adapt_seconds.mean().rename("adapt_seconds").reset_index()
-    cost_summary = cost_summary.merge(adapt_cost, on="variant", how="left")
+    cost_cols = [c for c in ["bank_mb", "bank_patches", "fit_seconds", "latency_p50_ms", "latency_p95_ms", "peak_gpu_mb_category"]
+                 if c in costs.columns]
+    cost_summary = costs.groupby("variant")[cost_cols].mean().reset_index()
+    extra_cols = [c for c in ["adapt_seconds", "calibration_seconds"] if c in pix.columns]
+    cost_summary = cost_summary.merge(pix.groupby("variant")[extra_cols].mean().reset_index(), on="variant", how="left")
     cost_summary.to_csv(out / "summary_costs.csv", index=False)
+
+    # QR1, QR2, échangeabilité, résultats défavorables
+    qr1 = qr1_correlation(results_dir, blocks, pix)
+    qr1.to_csv(out / "qr1_drift_correlation.csv", index=False)
+    qr2 = qr2_table(by_shift, clean)
+    qr2.to_csv(out / "qr2_ranking_vs_calibration.csv", index=False)
+    exch = exchangeability(scores, alpha, [("B3", "vanilla")] + ([(selected, sel_variant)]
+                           if selected != "B3" and selected.endswith("+B3") else []))
+    exch.to_csv(out / "exchangeability.csv", index=False)
+    negative = negative_results(by_cat_shift(shifted), selected)
+    negative.to_csv(out / "negative_results.csv", index=False)
 
     # Exemple recalculé
     ex_seed = sorted(scores.seed.unique())[0]
@@ -310,18 +435,27 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
         "by_shift": by_shift[by_shift.role == "test"].round(4).to_dict(orient="records"),
         "pixel": pixel_summary.round(4).to_dict(orient="records"),
         "costs": cost_summary.round(2).to_dict(orient="records"),
+        "methods": core,
+        "qr1": qr1.round(4).to_dict(orient="records"),
+        "exchangeability": (exch.groupby(["method", "calibrated_on", "tested_on"])[["fpr", "recall"]].mean().round(4)
+                            .reset_index().to_dict(orient="records") if not exch.empty else []),
+        "negative_results": negative.round(4).to_dict(orient="records"),
+        "categories_evaluated": sorted(scores.category.unique()),
         "run": {k: info.get(k) for k in ("git_commit", "device", "gpu", "torch", "duration_minutes")},
     }
     (out / "study_summary.json").write_text(json.dumps(_json_safe(summary), indent=2, ensure_ascii=False, allow_nan=False),
                                             encoding="utf-8")
     write_report(out, summary, overall, by_shift, sel_table, boot_test, boot_b3, (shading, shading_sev), qr4, pixel_summary, cost_summary,
-                 clean, example, blocks)
+                 clean, example, blocks, extras={"qr1": qr1, "qr2": qr2, "exch": exch, "negative": negative, "by_cat": by_cat})
     make_figures(out, by_shift, qr4, boot_test, selected, summary["n_shifted_conditions"])
     return summary
 
 
-def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr4, pixel, costs, clean, example, blocks):
+def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr4, pixel, costs, clean, example, blocks,
+                 extras=None):
     shading, shading_sev = shading_pair
+    extras = extras or {}
+    qr1, qr2, exch, negative = (extras.get(k, pd.DataFrame()) for k in ("qr1", "qr2", "exch", "negative"))
     t = overall[overall.role == "test"].copy()
     alpha = s["alpha"]
     lines = [
@@ -343,8 +477,14 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
         "", "Moyenne ± écart-type entre graines, avec le nombre moyen de défauts manqués et de fausses alertes par bloc :", "",
         _md_table(pd.DataFrame([{"Méthode": r.method, "Rappel": f"{_fmt(r.recall_mean)} ± {_fmt(r.recall_std)}",
                                  "FPR": f"{_fmt(r.fpr_mean)} ± {_fmt(r.fpr_std)}", "F1": f"{_fmt(r.f1_mean)} ± {_fmt(r.f1_std)}",
-                                 "AUROC": _fmt(r.auroc_mean), "Défauts manqués": _fmt(r.missed_defects_mean, 1),
+                                 "AUROC": _fmt(r.auroc_mean), "AP": _fmt(r.ap_mean),
+                                 "FPR à rappel 90 %": _fmt(r.fpr_at_recall90_mean),
+                                 "FPR − α": _fmt(r.calibration_gap_mean),
+                                 "Défauts manqués": _fmt(r.missed_defects_mean, 1),
                                  "Fausses alertes": _fmt(r.false_alarms_mean, 1)} for r in t.itertuples()])),
+        "", "« FPR à rappel 90 % » compare les méthodes à rappel égal (seuil choisi sur les données évaluées : "
+        "diagnostic de classement, comme l'AUROC). « FPR − α » est l'écart de calibration : proche de 0 ou négatif, "
+        "la promesse du seuil conforme est tenue.", "",
         "", "## 3. Méthode retenue face à B3", "",
         _md_table(pd.DataFrame([{"Méthode": r["method"], "Rappel": _ci(r, "recall"), "FPR": _ci(r, "fpr"), "F1": _ci(r, "f1"),
                                  "Δ F1 vs B3": "–" if r["method"] == "B3" else
@@ -379,17 +519,56 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
                                    "pixel_auroc_mean": "AUROC pixel"})),
         "", "## 8. Coûts (QR5)", "",
         _md_table(costs.assign(**{c: costs[c].map(lambda x: _fmt(x, 1)) for c in costs.columns if c != "variant"})
-                  .rename(columns={"variant": "Variante", "bank_mb": "Banque (Mo)", "fit_seconds": "Construction (s)",
+                  .rename(columns={"variant": "Variante", "bank_mb": "Banque (Mo)", "bank_patches": "Patchs en banque",
+                                   "fit_seconds": "Construction (s)",
                                    "latency_p50_ms": "Latence p50 (ms)", "latency_p95_ms": "Latence p95 (ms)",
-                                   "adapt_seconds": "Adaptation B2 (s)"})),
-        "", "Latence : une image, après 5 passages d'échauffement, sur 30 répétitions, sur l'appareil indiqué dans run_info.json.", "",
+                                   "peak_gpu_mb_category": "Pic mémoire GPU (Mo)",
+                                   "adapt_seconds": "Adaptation B2 (s)", "calibration_seconds": "Calibration B3 (s)"})),
+        "", "Latence : une image, après 5 passages d'échauffement, sur 30 répétitions, sur l'appareil indiqué dans run_info.json. "
+        "B1 garde exactement autant de patchs que Vanilla (budget égal) : son surcoût est à la construction, pas à l'inférence. "
+        "Le pic mémoire GPU est mesuré par catégorie, toutes variantes chargées ; le pic de RAM du processus est dans run_info.json.", "",
         "## 9. Éclairage d'origine (contrôle)", "",
         _md_table(clean[clean.role == "test"].assign(F1=lambda d: d.f1_mean.map(_fmt), FPR=lambda d: d.fpr_mean.map(_fmt),
                                                        Rappel=lambda d: d.recall_mean.map(_fmt))[["method", "Rappel", "FPR", "F1"]]
                   .rename(columns={"method": "Méthode"})),
         "", "## 10. Exemple recalculé à la main", "", example, "",
+        "## 11. QR1 : la dérive des statistiques du réseau explique-t-elle la baisse ?", "",
+        ("Corrélation de Spearman, sur tous les blocs (graine × catégorie × éclairage), entre la dérive moyenne des "
+         "statistiques de canal d'une couche et la baisse de Vanilla par rapport à l'éclairage d'origine. Les blocs "
+         "partagent les mêmes images : la p-valeur est indicative.") if not qr1.empty else "(pas de fichier feature_drift.csv)", "",
+        _md_table(qr1.assign(spearman_rho=qr1.spearman_rho.map(_fmt), p_value=qr1.p_value.map(_fmt),
+                             drift_mean=qr1.drift_mean.map(_fmt))
+                  .rename(columns={"layer": "Couche", "performance_drop": "Baisse de", "spearman_rho": "ρ de Spearman",
+                                   "p_value": "p", "n_blocks": "Blocs", "drift_mean": "Dérive moyenne"})) if not qr1.empty else "", "",
+        "## 12. QR2 : classement ou calibration ?", "",
+        "Si l'AUROC baisse peu alors que le F1 au seuil source s'effondre, le problème vient surtout du seuil "
+        "(calibration), corrigeable par B3 ; si l'AUROC baisse aussi, il faut corriger les caractéristiques (B1, B2).", "",
+        _md_table(qr2.assign(**{c: qr2[c].map(_fmt) for c in qr2.columns if c != "shift"})
+                  .rename(columns={"shift": "Éclairage", "auroc_clean": "AUROC origine", "auroc_shifted": "AUROC modifié",
+                                   "f1_source_threshold": "F1 seuil source", "f1_b3": "F1 B3", "f1_oracle": "F1 oracle",
+                                   "auroc_drop": "Baisse AUROC", "f1_gap_source_vs_oracle": "Écart F1 oracle − source"}))
+        if not qr2.empty else "", "",
+        "## 13. Limite de B3 : l'éclairage continue de dériver après la calibration", "",
+        ("La garantie conforme suppose que les images de calibration ressemblent aux pièces contrôlées. Ici, la limite "
+         "est calibrée sous l'intensité 1 d'un éclairage, puis utilisée quand l'éclairage passe à l'intensité 2 ou 3 ; "
+         f"à comparer avec une limite recalibrée sur place. Un FPR au-dessus de α = {alpha} montre que la garantie ne tient plus.")
+        if not exch.empty else "(nécessite les intensités 1 à 3 : mode complet)", "",
+        _md_table(exch.groupby(["method", "tested_on", "calibrated_on"])[["fpr", "recall"]].mean().reset_index()
+                  .assign(fpr=lambda d: d.fpr.map(_fmt), recall=lambda d: d.recall.map(_fmt))
+                  .rename(columns={"method": "Méthode", "tested_on": "Testé sous", "calibrated_on": "Limite calibrée sous",
+                                   "fpr": "FPR", "recall": "Rappel"})) if not exch.empty else "", "",
+        "## 14. Résultats défavorables", "",
+        (f"Cas du test (catégorie × éclairage, moyenne sur graines et intensités) où {s['selected_method']} perd plus de "
+         "0,05 de F1 face à Vanilla, ou de rappel ou de F1 face à B3. Les FPR sont rappelés pour juger le compromis :")
+        if not negative.empty else
+        f"Aucun cas où {s['selected_method']} perd plus de 0,05 de F1 face à Vanilla, ni de rappel ou de F1 face à B3.", "",
+        _md_table(negative.assign(**{c: negative[c].map(_fmt) for c in ("selected", "reference", "delta", "fpr_selected", "fpr_reference")})
+                  .rename(columns={"category": "Catégorie", "shift": "Éclairage", "versus": "Face à", "metric": "Mesure",
+                                   "selected": s["selected_method"], "reference": "Référence", "delta": "Écart",
+                                   "fpr_selected": f"FPR {s['selected_method']}", "fpr_reference": "FPR référence"}))
+        if not negative.empty else "", "",
         "## Limites", "",
-        "- Trois catégories d'objets (metal_nut, screw, transistor), aucune texture.",
+        f"- Catégories évaluées : {', '.join(s['categories'])}.",
         "- Changements d'éclairage synthétiques ; pas de validation sous éclairage réel (MVTec AD 2).",
         "- Les graines font varier à la fois le découpage et le coreset.",
         "- Les intervalles bootstrap rééchantillonnent les images de test à seuil fixé : ils n'incluent pas la variabilité de la calibration (voir QR4 pour cet effet).",

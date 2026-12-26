@@ -67,6 +67,28 @@ def auroc(labels, scores) -> float:
     return float(roc_auc_score(y, scores))
 
 
+def average_precision(labels, scores) -> float:
+    """AP (aire sous la courbe précision-rappel), indépendante du seuil."""
+    from sklearn.metrics import average_precision_score
+    y = np.asarray(labels)
+    if y.min() == y.max():
+        return float("nan")
+    return float(average_precision_score(y, scores))
+
+
+def fpr_at_recall(labels, scores, recall: float = 0.9) -> float:
+    """Diagnostic « à rappel comparable » : FPR obtenu avec le seuil le plus haut qui détecte au moins
+    `recall` des défauts (seuil choisi sur les données évaluées, comme l'AUROC : jamais une décision)."""
+    y = np.asarray(labels).astype(bool)
+    s = np.asarray(scores, dtype=float)
+    if y.all() or not y.any():
+        return float("nan")
+    d = np.sort(s[y])[::-1]
+    k = int(np.ceil(recall * len(d)))
+    thr = d[k - 1] - 1e-12                       # détecte exactement les k défauts les mieux classés (au moins)
+    return float((s[~y] > thr).mean())
+
+
 def oracle_f1(labels, scores) -> float:
     """F1 au meilleur seuil choisi SUR les données évaluées : borne haute de diagnostic (QR2),
     jamais utilisable en pratique."""
