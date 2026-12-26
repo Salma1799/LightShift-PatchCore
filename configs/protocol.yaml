@@ -1,0 +1,57 @@
+# Protocole commun LightShift-PatchCore (réponse à l'évaluation EQ09)
+# Tout est fixé ICI, avant toute évaluation sur le test.
+
+data:
+  root: data/raw/mvtec_anomaly_detection   # images ORIGINALES de MVTec AD
+  categories: [metal_nut, screw, transistor]
+  image_size: 256          # même résolution pour toutes les méthodes (pas de mélange 224 / 256)
+
+# Partitions figées AVANT toute transformation d'éclairage, par image originale.
+splits:
+  out_dir: data/splits
+  seeds: [42, 123, 456]    # chaque graine change le découpage ET l'échantillonnage du coreset
+  train_good:              # train/good officiel -> 3 rôles disjoints
+    bank: 0.60             # banque mémoire PatchCore
+    adapt: 0.20            # estimation de l'alignement B2 (AdaBN, CORAL)
+    calibration: 0.20      # calibration du seuil (Vanilla : sous éclairage d'origine ; B3 : sous éclairage cible)
+  test:                    # test officiel -> 2 rôles disjoints, stratifiés par type de défaut
+    validation: 0.30       # choix de la méthode finale et de ses réglages
+    test: 0.70             # évaluation finale, jamais consultée pour un choix
+
+shifts:
+  names: [brightness, contrast, gamma, color_temperature, shading]
+  severities: [1, 2, 3]
+  include_clean: true      # condition de référence sans changement d'éclairage
+
+patchcore:
+  backbone: wide_resnet50_2.tv_in1k   # poids torchvision, comme PatchCore et anomalib
+  pretrained: true
+  layers: [layer2, layer3]
+  coreset_ratio: 0.10
+  coreset_projection_dim: 128
+  map_sigma: 4             # lissage gaussien de la carte d'anomalie (pixels, à 256 px)
+
+# Variantes B2 évaluées (seules et combinées avec B3)
+b2:
+  variants: [instance_norm, adabn, coral, flatfield]
+  coral_reg: 0.01
+
+decision:
+  alpha: 0.10              # FPR visé par le seuil conforme ; nécessite n >= 9 images de calibration
+  n_curve: [5, 10, 20, 30, 40]   # QR4 : nombre d'images de calibration B3
+  n_curve_draws: 50        # tirages aléatoires par valeur de n
+  # Règle de choix de la méthode finale, appliquée sur la VALIDATION uniquement :
+  # F1 moyen le plus haut parmi les méthodes dont le FPR moyen reste <= alpha + fpr_margin.
+  selection_fpr_margin: 0.05
+
+statistics:
+  bootstrap: 2000          # rééchantillonnage apparié par image originale
+  confidence: 0.95
+  au_pro_fpr_limit: 0.30
+
+costs:
+  latency_warmup: 5
+  latency_repeats: 30
+
+output:
+  dir: results/protocol

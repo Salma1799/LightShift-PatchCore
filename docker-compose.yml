@@ -1,0 +1,26 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        INSTALL_PATCHCORE: ${INSTALL_PATCHCORE:-false}
+        INSTALL_PROTOCOL: ${INSTALL_PROTOCOL:-false}
+    environment:
+      MODEL_BACKEND: ${MODEL_BACKEND:-mock}
+      CHECKPOINT_ROOT: /code/results/Patchcore/MVTecAD
+      MVTEC_ROOT: /code/data/raw/mvtec_anomaly_detection
+    volumes:
+      - ./results/Patchcore:/code/results/Patchcore:ro   # checkpoints (si backend patchcore)
+      - ./results/protocol:/code/results/protocol:ro     # modèles de l'étude (si backend protocol)
+      - ./data:/code/data:ro                             # partitions + MVTec (backend protocol)
+      - app_state:/code/app_state                        # seuils recalibrés
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  app_state:
