@@ -66,6 +66,17 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
   graine 42, modèle inchangé.
 - Calcul lancé sur Kaggle (`notebooks/mvtec_ad2_kaggle.ipynb`) ; résultats attendus dans `results/mvtec_ad2/`.
 
+## 27 décembre 2026 (soir) : points du sujet encore ouverts, ajoutés à l'analyse existante
+
+- Hypothèses H8 (flou, perspective) et H9 (anomalies logiques) écrites **avant** le calcul (`docs/HYPOTHESES.md`).
+- `analyze_protocol` : tests de Wilcoxon appariés avec correction de Holm (§3 bis), QR4 étendu à n = 0 et 50,
+  rappel par type de défaut avec verdict H9 (§15), section flou et perspective (§16). Les chiffres déjà publiés
+  sont inchangés (vérifié en comparant `study_summary.json` avant et après).
+- H9 réfutée : `metal_nut/flip` 100 % contre 99,4 % ; `transistor/misplaced` 91,4 % contre 93,4 %.
+- Flou et perspective ajoutés aux décalages (`--shifts blur perspective`) ; calcul à lancer avec
+  `notebooks/qr6_kaggle.ipynb`.
+- `src.protocol.latency_cpu` : latence sur processeur avec les artefacts de l'étude, ajoutée au tableau des coûts.
+
 ## Application, état au 27 décembre 2026
 
 - Branchée sur les modèles réels de l'étude (graine 42, `results/protocol/artifacts/`).

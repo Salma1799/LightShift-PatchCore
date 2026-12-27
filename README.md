@@ -66,8 +66,13 @@ Ce qu'il faut retenir :
   93,1 % (−5,8 points face à Vanilla). Son gain sur B3 seul est établi : ΔF1 = +0,026 [0,022 ; 0,030].
 - **QR1** : la dérive des statistiques de canal est corrélée à la baisse (ρ = 0,53 pour le F1, 0,41 pour l'AUROC).
 - **Localisation** : AU-PRO de Vanilla 0,946 → 0,920 sous éclairage modifié ; CORAL et B1 + CORAL gardent 0,943 à 0,945.
-- **QR4** : 5 images de calibration donnent une limite infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50
-  pour B3 seul, 0,21 pour la méthode retenue.
+- **QR4** : sans recalibrer (n = 0), la méthode retenue garde 38 % de FPR ; 1 à 5 images donnent une limite
+  infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50 pour B3 seul, 0,21 pour la méthode retenue.
+- **Tests appariés** (Wilcoxon sur les 180 blocs, correction de Holm) : les 8 écarts testés, dont le gain de la
+  méthode retenue sur B3 (F1 meilleur dans 71 % des blocs, FPR plus bas dans 86 %), ont p < 0,001.
+- **QR6, anomalies logiques** : l'hypothèse H9 est réfutée ; l'écrou retourné reste trouvé à 100 %, le transistor
+  déplacé à 91,4 % contre 93,4 % pour les autres défauts du transistor. Flou et perspective :
+  `notebooks/qr6_kaggle.ipynb` (hypothèse H8, écrite avant le calcul).
 - **Limite de B3** : calibrée sous l'intensité 1 puis utilisée sous l'intensité 3, B3 atteint 0,87 de FPR (0,23 si
   on recalibre) : il faut recalibrer à chaque changement de lumière.
 - **Résultats défavorables** : AdaBN dégrade les résultats ; Flat-field n'aide pas et coûte +24 % de latence ;
@@ -112,6 +117,13 @@ python -m src.protocol.splits --verify
 python -m src.protocol.run_protocol --artifacts
 python -m src.protocol.analyze_protocol
 python -m src.protocol.ablations
+
+# QR6 : flou et perspective (même protocole), repris dans la section 16 du rapport principal
+python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6
+python -m src.protocol.analyze_protocol --results results/protocol_qr6 && python -m src.protocol.analyze_protocol
+
+# QR5 sur processeur, avec les vrais modèles (repris dans le tableau des coûts)
+python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection
 
 # Suivi MLflow : un run par méthode et par graine (réglages, métriques, figures, commit du calcul)
 pip install mlflow

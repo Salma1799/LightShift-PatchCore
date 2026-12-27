@@ -56,7 +56,7 @@ gradients spatiaux, présentée comme exploratoire.
 
 | Point | Ce qui a été fait |
 |---|---|
-| Au moins 19 images de calibration pour α = 5 % | Calibration ≈ 43 à 64 images par catégorie ; `n_min` est calculé et affiché ; courbe QR4 pour n = 5 à 40 |
+| Au moins 19 images de calibration pour α = 5 % | Calibration ≈ 43 à 64 images par catégorie ; `n_min` est calculé et affiché ; courbe QR4 pour n = 0 (limite d'origine) à 50 |
 | Ne pas mélanger 224 et 256 px | Tout le protocole est en 256 px |
 | CSV par image et manifestes | `scores.csv.gz`, `decisions_by_image.csv.gz`, `data/splits/seed_*/*.csv`, `manifest.json` |
 | Exemple chiffré recalculable | `REPORT.md` §10 : limite, VP, FP, VN, FN, rappel, FPR, F1 recalculés à la main |
@@ -79,13 +79,15 @@ gradients spatiaux, présentée comme exploratoire.
 | Validation externe sous vrais éclairages (sujet, semaine 11) | `docs/MVTEC_AD2.md` (protocole figé avant le calcul), `notebooks/mvtec_ad2_kaggle.ipynb`, résultats dans `results/mvtec_ad2/` |
 | Suivi MLflow (livrables du sujet) | `python -m src.protocol.mlflow_log` : un run par méthode et par graine, avec réglages, métriques et commit du calcul |
 | Journal d'expériences et documentation des données (livrables du sujet) | `docs/JOURNAL.md`, `docs/DONNEES.md` |
+| Tests appariés et latence CPU/GPU (sujet §4.4) | Wilcoxon apparié + Holm sur 8 comparaisons (`REPORT.md` §3 bis) ; latence GPU T4 et processeur (`python -m src.protocol.latency_cpu`) |
+| QR6 : où les méthodes échouent (sujet) | Anomalies logiques : rappel par type de défaut, H9 réfutée (§15) ; flou et perspective : `notebooks/qr6_kaggle.ipynb`, H8 (§16) |
 | Application vérifiée avec les vrais modèles (EQ10) | `python -m src.protocol.verify_app` : scores de l'API comparés à `scores.csv.gz` |
 
 ## Limites qui restent
 
 - Quatre catégories seulement (trois objets, une texture).
-- Éclairages synthétiques ; pas d'éclairage réel (MVTec AD 2 serait l'étape suivante).
-- Pas de comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation) ni d'adaptateur B4 (optionnel).
+- Éclairages synthétiques dans l'étude principale ; éclairage réel étudié à part (MVTec AD 2, `docs/MVTEC_AD2.md`).
+- Comparaisons DUA (adaptation récente) et STFPM (autre nature de modèle) sur une seule graine ; pas d'adaptateur B4 (optionnel).
 - Les augmentations de B1 ressemblent aux éclairages testés : seule l'ablation sans la famille testée mesure une vraie invariance.
 - Les graines font varier à la fois le découpage et le coreset.
 - Les intervalles bootstrap gardent les limites fixes : la variabilité due à la calibration est

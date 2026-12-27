@@ -88,9 +88,16 @@ L'« Oracle » (meilleure limite a posteriori sur le test) n'est qu'un diagnosti
 - Intervalles à 95 % : bootstrap **apparié** (2000 tirages) qui rééchantillonne les mêmes images
   pour toutes les méthodes, normales et défauts séparément, limites fixes. Écarts appariés entre
   la méthode retenue, B3 et Vanilla.
-- QR4 : effet de `n` (5, 10, 20, 30, 40) sur la limite B3, 50 tirages par taille.
+- Tests appariés : Wilcoxon signé sur les écarts bloc par bloc (graine × catégorie × éclairage modifié),
+  8 comparaisons fixées à l'avance, correction de Holm (`paired_tests.csv`). Ils complètent le bootstrap.
+- QR4 : effet de `n` (0, 1, 5, 10, 20, 30, 40, 50) sur la limite B3 ; n = 0 garde la limite d'origine ;
+  les grands n ne sont possibles que pour les catégories qui ont assez d'images de calibration.
 - QR5 : latence p50/p95 par image (5 passages d'échauffement, 30 mesures), taille de la banque,
-  temps d'adaptation B2 et de calibration B3, pic mémoire GPU par catégorie et pic de RAM du processus.
+  temps d'adaptation B2 et de calibration B3, pic mémoire GPU par catégorie et pic de RAM du processus ;
+  même mesure sur processeur avec les artefacts (`python -m src.protocol.latency_cpu`, `costs_cpu.csv`).
+- QR6 : rappel par type de défaut, avec les anomalies logiques marquées (`metal_nut/flip`,
+  `transistor/misplaced`, hypothèse H9) ; décalages non photométriques flou et perspective (3 intensités,
+  graine 42, `results/protocol_qr6`, hypothèse H8), analysés par le même script.
 - QR1 : dérive des statistiques de canal (moyenne, écart-type) de chaque couche entre l'éclairage
   d'origine et la condition (`feature_drift.csv`), corrélée (Spearman) à la baisse d'AUROC, de F1 et d'AU-PRO.
 - QR2 : AUROC (classement) contre F1 au seuil source, F1 de B3 et F1 oracle (calibration), par éclairage.
@@ -127,6 +134,9 @@ python -m src.protocol.mlflow_log                        # → suivi MLflow (mlr
 python -m src.protocol.run_protocol --seeds 42 --variants dua --b1-variants --out results/protocol_dua   # DUA (CVPR 2022)
 python -m src.protocol.stfpm --seed 42                   # STFPM : modèle de nature différente (§4.3 du sujet)
 python -m src.protocol.comparisons                       # → results/comparaisons/COMPARAISONS.md
+python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6   # QR6
+python -m src.protocol.analyze_protocol --results results/protocol_qr6 && python -m src.protocol.analyze_protocol
+python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection   # QR5 sur processeur
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,
