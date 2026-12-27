@@ -60,11 +60,13 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
 - Suivi MLflow : les 42 runs (14 méthodes × 3 graines) et leur synthèse importés depuis `results/protocol`
   (`python -m src.protocol.mlflow_log`).
 
-## 27 décembre 2026 : validation externe MVTec AD 2 (en cours)
+## 27 décembre 2026 : validation externe MVTec AD 2
 
 - Protocole et hypothèses A1 à A4 écrits **avant** le calcul (`docs/MVTEC_AD2.md`) ; sheet_metal et fruit_jelly,
   graine 42, modèle inchangé.
-- Calcul lancé sur Kaggle (`notebooks/mvtec_ad2_kaggle.ipynb`) ; résultats attendus dans `results/mvtec_ad2/`.
+- Calcul fait sur Kaggle (GPU T4, `notebooks/mvtec_ad2_kaggle.ipynb`) ; résultats dans `results/mvtec_ad2/`.
+- Verdicts : A1, A2, A3 réfutées, A4 réfutée en partie. Résultat défavorable : sous vrais éclairages, Vanilla reste
+  le meilleur ; B2-Instance Norm (ΔF1 −0,113) et B1 (−0,045) dégradent, surtout par des défauts manqués.
 
 ## 27 décembre 2026 (soir) : points du sujet encore ouverts, ajoutés à l'analyse existante
 

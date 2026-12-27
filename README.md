@@ -170,8 +170,10 @@ notebooks/mvtec_ad2_kaggle.ipynb   validation sous vrais éclairages (MVTec AD 2
 
 ## Limites
 
-Quatre catégories (trois objets, une texture) ; éclairages synthétiques, pas encore de
-validation sous éclairage réel (MVTec AD 2) ; les graines font varier à la fois le découpage et le
+Quatre catégories (trois objets, une texture) ; éclairages synthétiques dans l'étude principale ; sous
+**éclairage réel (MVTec AD 2, 2 catégories, 1 graine), aucune de nos briques n'aide** : B2-Instance Norm fait
+perdre des défauts (ΔF1 = −0,113 [−0,190 ; −0,039]), B1 aussi (−0,045), Vanilla reste le meilleur ; nos gains
+valent pour des changements de lumière globaux (`docs/MVTEC_AD2.md`) ; les graines font varier à la fois le découpage et le
 coreset ; les 15 éclairages réutilisent les mêmes images d'origine ; les augmentations de B1
 ressemblent aux éclairages testés (d'où l'ablation « sans la famille testée ») ; pas encore de
 comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation) ni d'adaptateur B4.

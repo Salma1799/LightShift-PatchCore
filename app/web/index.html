@@ -1534,6 +1534,15 @@
       fill("etAd2", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1"], Object.keys(DEC).flatMap((dn) => [{ group: DEC[dn] },
         ...Object.keys(V).map((v) => { const g = (m) => d.find((r) => r.decision === dn && r.variant === v && r.metric === m);
           return g("f1") ? { sel: v === "instance_norm", cells: [V[v], cell(g("recall")), cell(g("fpr")), cell(g("f1"))] } : null; }).filter(Boolean)]), { num: [1, 2, 3] })
+        + (() => {
+          const g = (v) => d.find((r) => r.decision === "origine" && r.variant === v && r.metric === "f1");
+          const IN = g("instance_norm"), b1 = g("b1"); if (!IN || !IN.delta_vs_vanilla) return "";
+          const D = (r) => `${(+r.delta_vs_vanilla).toFixed(3).replace(".", ",")} [${(+r.delta_low).toFixed(3).replace(".", ",")} ; ${(+r.delta_high).toFixed(3).replace(".", ",")}]`;
+          const worse = +IN.delta_high < 0;
+          return `<p><span class="verdict-chip" data-v="${worse ? "ko" : "mid"}">${worse ? "Résultat défavorable" : "Pas de gain établi"}</span>
+            Sous vrais éclairages, F1 de B2-Instance Norm face au modèle d'origine : ${D(IN)}${b1 ? ` ; B1 : ${D(b1)}` : ""}.
+            Nos gains valent pour des changements de lumière globaux, pas pour tout éclairage réel (docs/MVTEC_AD2.md).</p>`;
+        })()
         + src("results/mvtec_ad2/bootstrap.csv (tous les éclairages modifiés réunis, intervalles bootstrap à 95 %)"));
     } catch { missing("etAd2", "Calcul en cours sur Kaggle (notebooks/mvtec_ad2_kaggle.ipynb) : les résultats s'afficheront ici."); }
     // 12. vérification de l'application

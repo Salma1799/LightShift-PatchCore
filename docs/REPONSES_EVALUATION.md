@@ -76,7 +76,7 @@ gradients spatiaux, présentée comme exploratoire.
 | Mémoire totale, pas seulement la banque (EQ02) | Pic mémoire GPU par catégorie et pic de RAM du processus ; temps de calibration B3 |
 | Démonstration accessible sans hébergement (EQ10) | Vidéo explicative de 3 min dans `docs/video/`, guide `docs/REPRODUIRE.md` (Colab, Kaggle, local) |
 | Reproduction de PatchCore face aux valeurs publiées (GO/NO-GO 1 du sujet) | `results/protocol/summary/REPRODUCTION_PATCHCORE.md` : 3 catégories sur 4 à ± 1 point, screw à −3,9 points (banque réduite) |
-| Validation externe sous vrais éclairages (sujet, semaine 11) | `docs/MVTEC_AD2.md` (protocole figé avant le calcul), `notebooks/mvtec_ad2_kaggle.ipynb`, résultats dans `results/mvtec_ad2/` |
+| Validation externe sous vrais éclairages (sujet, semaine 11) | `docs/MVTEC_AD2.md` (protocole figé avant le calcul), `notebooks/mvtec_ad2_kaggle.ipynb`, résultats dans `results/mvtec_ad2/` : A1 à A3 réfutées, A4 en partie ; Vanilla reste le meilleur sous vrais éclairages |
 | Suivi MLflow (livrables du sujet) | `python -m src.protocol.mlflow_log` : un run par méthode et par graine, avec réglages, métriques et commit du calcul |
 | Journal d'expériences et documentation des données (livrables du sujet) | `docs/JOURNAL.md`, `docs/DONNEES.md` |
 | Tests appariés et latence CPU/GPU (sujet §4.4) | Wilcoxon apparié + Holm sur 8 comparaisons (`REPORT.md` §3 bis) ; latence GPU T4 et processeur (`python -m src.protocol.latency_cpu`) |
@@ -86,7 +86,9 @@ gradients spatiaux, présentée comme exploratoire.
 ## Limites qui restent
 
 - Quatre catégories seulement (trois objets, une texture).
-- Éclairages synthétiques dans l'étude principale ; éclairage réel étudié à part (MVTec AD 2, `docs/MVTEC_AD2.md`).
+- Éclairages synthétiques dans l'étude principale. Sous éclairage réel (MVTec AD 2, 2 catégories, 1 graine), nos
+  briques n'aident pas et B2-Instance Norm dégrade le F1 (−0,113) : résultat défavorable rapporté tel quel
+  (`docs/MVTEC_AD2.md`).
 - Comparaisons DUA (adaptation récente) et STFPM (autre nature de modèle) sur une seule graine ; pas d'adaptateur B4 (optionnel).
 - Les augmentations de B1 ressemblent aux éclairages testés : seule l'ablation sans la famille testée mesure une vraie invariance.
 - Les graines font varier à la fois le découpage et le coreset.
