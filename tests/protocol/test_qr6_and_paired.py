@@ -99,7 +99,7 @@ def test_qr6_run_only_holds_the_new_shifts(runs):
 def test_main_report_gets_the_new_sections(runs):
     out = runs / "protocol" / "summary"
     report = (out / "REPORT.md").read_text()
-    for title in ["3 bis. Tests appariés", "15. QR6 (1/2)", "16. QR6 (2/2)"]:
+    for title in ["3 bis. Tests appariés", "3 ter. QR3", "15. QR6 (1/2)", "16. QR6 (2/2)"]:
         assert title in report, title
     assert "Pas encore calculé" not in report         # le calcul QR6 existe, ses chiffres sont repris
     qr4 = pd.read_csv(out / "qr4_calibration_size.csv")

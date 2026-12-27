@@ -93,6 +93,21 @@ Mêmes blocs que plus haut (graine × catégorie × éclairage modifié, test) ;
 | B2-Instance Norm | Vanilla | auroc | 180 | +0.015 | +0.003 | 0.68 | 1.4e-10 | 5.6e-10 |
 | B1 | Vanilla | auroc | 180 | +0.008 | +0.001 | 0.57 | 9.0e-07 | 1.8e-06 |
 
+## 3 ter. QR3 : quelle brique aide quoi ?
+
+Chaque brique **seule**, face à Vanilla, sur le test (éclairages modifiés, 3 graines). Classement : écart d'AUROC, qui ne dépend d'aucune limite. Calibration : écart de FPR avec la limite propre à la méthode, et distance à α. B3 ne touche pas aux scores : son écart d'AUROC est nul par construction.
+
+| Brique | Δ AUROC (classement) | Δ FPR (calibration) | FPR − α | Δ rappel | Patchs en banque | Construction (s) |
+|---|---|---|---|---|---|---|
+| B3 : limite conforme | +0.000 | -0.336 | +0.126 | -0.062 | 15872 | 62 |
+| B2 (b) : Instance Norm | +0.015 | -0.183 | +0.280 | +0.002 | 15872 | 61 |
+| B2 (a) : AdaBN | -0.019 | -0.182 | +0.281 | -0.066 | 15872 | 63 |
+| B2 (c) : CORAL | +0.009 | -0.261 | +0.201 | -0.012 | 15872 | 5 |
+| B2 : Flat-field (exploratoire) | +0.002 | -0.001 | +0.461 | -0.001 | 15872 | 61 |
+| B1 : banque invariante | +0.008 | -0.214 | +0.248 | -0.024 | 15872 | 184 |
+
+Construction de Vanilla : 62 s ; CORAL réutilise la banque de Vanilla, son temps ne compte que le calcul des moments. B1 garde le même nombre de patchs (budget égal) mais coûte plus à la construction. Hypothèses H3a à H3d et leur verdict : `docs/HYPOTHESES.md`.
+
 ## 4. Par type d'éclairage (test)
 
 | Méthode | Éclairage | Rappel | FPR | F1 | AUROC |
@@ -352,3 +367,4 @@ Pas encore calculé : `python -m src.protocol.run_protocol --seeds 42 --shifts b
 - Les graines font varier à la fois le découpage et le coreset.
 - Les intervalles bootstrap rééchantillonnent les images de test à seuil fixé : ils n'incluent pas la variabilité de la calibration (voir QR4 pour cet effet).
 - Les différentes conditions d'éclairage réutilisent les mêmes images originales : elles ne sont pas indépendantes.
+- La garantie de B3 est **marginale** (en moyenne sur les images d'un même éclairage) : elle ne promet rien image par image, ni si l'éclairage continue de dériver après la calibration (voir la section 13).

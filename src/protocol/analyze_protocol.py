@@ -412,6 +412,30 @@ def h8_verdict(qr6_dir: Path, margin: float = 0.005) -> tuple[pd.DataFrame, str]
     return v, ("réfutée" if refuted else "non réfutée") + f" (critère de réfutation : gain d'AUROC > +{margin} sous les deux décalages)"
 
 
+def qr3_table(overall: pd.DataFrame, costs: pd.DataFrame, alpha: float) -> pd.DataFrame:
+    """QR3 : effet de chaque brique SEULE face à Vanilla, sur les deux problèmes du sujet. Classement : écart d'AUROC
+    (indépendant du seuil). Calibration : écart du FPR à la limite de la méthode, et écart à α. Plus son coût."""
+    t = overall[overall.role == "test"].set_index("method")
+    if "Vanilla" not in t.index:
+        return pd.DataFrame()
+    v = t.loc["Vanilla"]
+    name_of = {"vanilla": "Vanilla", **METHOD_BASE}
+    c = costs.assign(method=costs.variant.map(name_of)).set_index("method") if not costs.empty else pd.DataFrame()
+    rows = []
+    for m, brick in [("B3", "B3 : limite conforme"), ("B2-Instance Norm", "B2 (b) : Instance Norm"),
+                     ("B2-AdaBN", "B2 (a) : AdaBN"), ("B2-CORAL", "B2 (c) : CORAL"), ("B2-Flat-field", "B2 : Flat-field (exploratoire)"),
+                     ("B1", "B1 : banque invariante")]:
+        if m not in t.index:
+            continue
+        r = t.loc[m]
+        base = "Vanilla" if m == "B3" else m
+        rows.append({"brick": brick, "method": m, "d_auroc": r.auroc_mean - v.auroc_mean, "d_fpr": r.fpr_mean - v.fpr_mean,
+                     "fpr_minus_alpha": r.fpr_mean - alpha, "d_recall": r.recall_mean - v.recall_mean,
+                     "bank_patches": c.loc[base, "bank_patches"] if base in c.index else np.nan,
+                     "fit_seconds": c.loc[base, "fit_seconds"] if base in c.index else np.nan})
+    return pd.DataFrame(rows)
+
+
 def _json_safe(x):
     """JSON strict : NaN / infini -> null, types numpy -> types Python."""
     if isinstance(x, dict):
@@ -596,6 +620,8 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
     qr1, qr2, exch, negative = (extras.get(k, pd.DataFrame()) for k in ("qr1", "qr2", "exch", "negative"))
     ptests, defects = extras.get("ptests", pd.DataFrame()), extras.get("defects", pd.DataFrame())
     qr6, h8, h9 = extras.get("qr6"), extras.get("h8"), extras.get("h9")
+    qr3 = qr3_table(overall, costs, s["alpha"])
+    van_fit = costs.set_index("variant").fit_seconds.get("vanilla", np.nan) if not costs.empty else np.nan
     sel_m = s["selected_method"]
     if not defects.empty:
         piv = defects.pivot_table(index=["category", "defect_type", "logical"], columns=["method", "lighting"], values="recall").reset_index()
@@ -655,6 +681,22 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
                   .rename(columns={"method": "A", "versus": "B", "metric": "Mesure", "n_blocks": "Blocs", "mean_diff": "Écart moyen",
                                    "median_diff": "Écart médian", "share_better": "Part des blocs où A fait mieux",
                                    "p_value": "p", "p_holm": "p (Holm)"})) if not ptests.empty else "", "",
+        "## 3 ter. QR3 : quelle brique aide quoi ?", "",
+        ("Chaque brique **seule**, face à Vanilla, sur le test (éclairages modifiés, 3 graines). Classement : écart "
+         "d'AUROC, qui ne dépend d'aucune limite. Calibration : écart de FPR avec la limite propre à la méthode, et "
+         "distance à α. B3 ne touche pas aux scores : son écart d'AUROC est nul par construction.") if not qr3.empty else "", "",
+        _md_table(qr3.assign(d_auroc=qr3.d_auroc.map(lambda x: f"{x:+.3f}"), d_fpr=qr3.d_fpr.map(lambda x: f"{x:+.3f}"),
+                             fpr_minus_alpha=qr3.fpr_minus_alpha.map(lambda x: f"{x:+.3f}"),
+                             d_recall=qr3.d_recall.map(lambda x: f"{x:+.3f}"),
+                             bank_patches=qr3.bank_patches.map(lambda x: _fmt(x, 0)),
+                             fit_seconds=qr3.fit_seconds.map(lambda x: _fmt(x, 0)))
+                  .drop(columns="method")
+                  .rename(columns={"brick": "Brique", "d_auroc": "Δ AUROC (classement)", "d_fpr": "Δ FPR (calibration)",
+                                   "fpr_minus_alpha": "FPR − α", "d_recall": "Δ rappel", "bank_patches": "Patchs en banque",
+                                   "fit_seconds": "Construction (s)"})) if not qr3.empty else "", "",
+        (f"Construction de Vanilla : {_fmt(van_fit, 0)} s ; CORAL réutilise la banque de Vanilla, son temps ne compte que "
+         f"le calcul des moments. B1 garde le même nombre de patchs (budget égal) mais coûte plus à la construction. Hypothèses H3a à H3d et leur verdict : `docs/HYPOTHESES.md`."
+         if not qr3.empty else ""), "",
         "## 4. Par type d'éclairage (test)", "",
         _md_table(by_shift[(by_shift.role == "test") & by_shift.method.isin(["Vanilla", "B3", s["selected_method"]])]
                   .assign(F1=lambda d: d.f1_mean.map(_fmt), Rappel=lambda d: d.recall_mean.map(_fmt),
@@ -767,6 +809,8 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
         "- Les graines font varier à la fois le découpage et le coreset.",
         "- Les intervalles bootstrap rééchantillonnent les images de test à seuil fixé : ils n'incluent pas la variabilité de la calibration (voir QR4 pour cet effet).",
         "- Les différentes conditions d'éclairage réutilisent les mêmes images originales : elles ne sont pas indépendantes.",
+        "- La garantie de B3 est **marginale** (en moyenne sur les images d'un même éclairage) : elle ne promet rien image "
+        "par image, ni si l'éclairage continue de dériver après la calibration (voir la section 13).",
     ]
     (out / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
