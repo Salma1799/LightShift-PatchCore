@@ -159,24 +159,76 @@ def n_curve(scores: pd.DataFrame, variant: str, method: str, alpha: float, ns: l
     cal = scores[(scores.role == "calibration") & (scores.state == "adapted") & (scores.variant == variant) & (scores.condition != "clean")]
     test = scores[(scores.role == "test") & (scores.state == "adapted") & (scores.variant == variant) & (scores.condition != "clean")]
     cal_g = cal.groupby(["seed", "category", "condition"]).score.apply(np.asarray)
+    src = (scores[(scores.role == "calibration") & (scores.state == "source") & (scores.variant == variant)]
+           .groupby(["seed", "category"]).score.apply(np.asarray))
     rows = []
     for key, g in test.groupby(["seed", "category", "condition"]):
         pool = cal_g[key]
         y, s = g.label.to_numpy(), g.score.to_numpy()
         for n in ns:
+            if n == 0:   # aucune image du nouvel éclairage : limite d'origine (calibration sous l'éclairage d'origine)
+                thr = conformal_threshold(src[key[:2]], alpha)
+                c = confusion(y, s, thr)
+                rows.append({"method": method, "n": 0, "category": key[1], "threshold_finite": math.isfinite(thr),
+                             "fpr": c.fpr, "recall": c.recall, "f1": c.f1})
+                continue
             if n > len(pool):
                 continue
             for _ in range(draws):
                 thr = conformal_threshold(rng.choice(pool, size=n, replace=False), alpha)
                 c = confusion(y, s, thr)
-                rows.append({"method": method, "n": n, "threshold_finite": math.isfinite(thr),
+                rows.append({"method": method, "n": n, "category": key[1], "threshold_finite": math.isfinite(thr),
                              "fpr": c.fpr, "recall": c.recall, "f1": c.f1})
     d = pd.DataFrame(rows)
     if d.empty:
         return d
     return d.groupby(["method", "n"]).agg(fpr_mean=("fpr", "mean"), fpr_p90=("fpr", lambda x: np.quantile(x, 0.9)),
                                           recall_mean=("recall", "mean"), f1_mean=("f1", "mean"),
-                                          finite_share=("threshold_finite", "mean"), draws=("fpr", "size")).reset_index()
+                                          finite_share=("threshold_finite", "mean"), draws=("fpr", "size"),
+                                          n_categories=("category", "nunique")).reset_index()
+
+
+# ===================================================================== tests appariés
+def paired_tests(blocks: pd.DataFrame, pairs: list[tuple[str, str, str]], role: str = "test") -> pd.DataFrame:
+    """Test de Wilcoxon apparié (signé, bilatéral) sur les blocs graine × catégorie × éclairage modifié : pour chaque
+    paire (A, B, mesure), les écarts A − B bloc par bloc. Correction de Holm sur l'ensemble des tests."""
+    from scipy.stats import wilcoxon
+    b = blocks[(blocks.role == role) & (blocks.condition != "clean")]
+    rows = []
+    for a, ref, metric in pairs:
+        pa = b[b.method == a].set_index(["seed", "category", "condition"])[metric]
+        pr = b[b.method == ref].set_index(["seed", "category", "condition"])[metric]
+        d = (pa - pr).dropna()
+        if len(d) < 6 or (d == 0).all():
+            continue
+        stat = wilcoxon(d.to_numpy(), zero_method="wilcox", alternative="two-sided")
+        rows.append({"method": a, "versus": ref, "metric": metric, "n_blocks": int(len(d)), "mean_diff": float(d.mean()),
+                     "median_diff": float(d.median()), "share_better": float((d > 0).mean()), "p_value": float(stat.pvalue)})
+    out = pd.DataFrame(rows)
+    if out.empty:
+        return out
+    order = np.argsort(out.p_value.to_numpy())
+    m, adj, running = len(out), np.empty(len(out)), 0.0
+    for rank, i in enumerate(order):                       # Holm : p_(k) × (m − k), rendu monotone
+        running = max(running, min(1.0, out.p_value.iloc[i] * (m - rank)))
+        adj[i] = running
+    out["p_holm"] = adj
+    return out
+
+
+# ===================================================================== QR6 : anomalies logiques
+LOGICAL_DEFECTS = {("metal_nut", "flip"): "écrou retourné", ("transistor", "misplaced"): "transistor déplacé ou absent"}
+
+
+def recall_by_defect(images: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """Rappel par type de défaut (test), sous l'éclairage d'origine et sous les éclairages modifiés, avec la marque
+    « logique » pour les anomalies où la pièce est intacte mais mal placée ou retournée (QR6)."""
+    d = images[(images.role == "test") & (images.label == 1) & images.method.isin(methods)]
+    d = d.assign(lighting=np.where(d.condition == "clean", "origine", "modifié"))
+    r = (d.groupby(["category", "defect_type", "method", "lighting"]).predicted_defect.mean()
+         .rename("recall").reset_index())
+    r["logical"] = [(c, t) in LOGICAL_DEFECTS for c, t in zip(r.category, r.defect_type)]
+    return r
 
 
 def worked_example(scores: pd.DataFrame, images: pd.DataFrame, alpha: float, seed, category, condition) -> str:
@@ -300,6 +352,66 @@ def negative_results(cat_shift: pd.DataFrame, selected: str, tol: float = 0.05) 
                                        "fpr_selected", "fpr_reference"])
 
 
+def qr6_shifts(qr6_dir: Path, alpha: float) -> pd.DataFrame | None:
+    """QR6 (2/2) : flou et perspective, calculés à part (results/protocol_qr6, graine 42) puis analysés par ce même
+    script. Renvoie le test sous ces décalages et sous l'éclairage d'origine, ou None s'ils ne sont pas encore calculés."""
+    f = qr6_dir / "summary" / "summary_by_shift.csv"
+    if not f.exists():
+        return None
+    by = pd.read_csv(f)
+    clean = pd.read_csv(qr6_dir / "summary" / "summary_clean.csv")
+    by = by[by.role == "test"]
+    clean = clean[clean.role == "test"].assign(shift="origine")
+    out = pd.concat([clean, by], ignore_index=True)[["method", "shift", "recall_mean", "fpr_mean", "f1_mean", "auroc_mean"]]
+    order_m = {m: i for i, m in enumerate(["Vanilla", "B3", "B2-Instance Norm", "B2-Instance Norm+B3"])}
+    out = out[out.method.isin(order_m)]
+    order_s = {"origine": 0, "blur": 1, "perspective": 2}
+    return out.sort_values(["shift", "method"], key=lambda c: c.map(order_s if c.name == "shift" else order_m)).reset_index(drop=True)
+
+
+def h9_verdict(defects: pd.DataFrame, method: str, margin: float = 0.05) -> tuple[pd.DataFrame, str]:
+    """H9 : sous éclairage modifié, l'anomalie logique est-elle détectée moins bien (d'au moins `margin`) que les
+    autres défauts de la même catégorie ?"""
+    d = defects[(defects.method == method) & (defects.lighting == "modifié")]
+    rows = []
+    for (cat, t), name in LOGICAL_DEFECTS.items():
+        g = d[d.category == cat]
+        if g.empty or not (g.defect_type == t).any():
+            continue
+        logical = float(g[g.defect_type == t].recall.iloc[0])
+        others = float(g[g.defect_type != t].recall.mean())
+        rows.append({"category": cat, "defect_type": t, "recall_logical": logical, "recall_others_mean": others,
+                     "gap": others - logical, "lower_by_margin": others - logical >= margin})
+    v = pd.DataFrame(rows)
+    if v.empty:
+        return v, "non évaluable (catégories absentes)"
+    ok = bool(v.lower_by_margin.all())
+    return v, ("confirmée" if ok else "réfutée") + f" (critère : rappel plus bas d'au moins {margin:.2f} dans les deux catégories)"
+
+
+def h8_verdict(qr6_dir: Path, margin: float = 0.005) -> tuple[pd.DataFrame, str] | None:
+    """H8 : à l'intensité 3, B2-Instance Norm gagne-t-il plus de `margin` d'AUROC sur Vanilla sous flou ET perspective ?"""
+    f = qr6_dir / "summary" / "summary_by_shift_severity.csv"
+    if not f.exists():
+        return None
+    d = pd.read_csv(f)
+    d = d[(d.role == "test") & (d.severity == 3)]
+    rows = []
+    for sh in ("blur", "perspective"):
+        g = d[d["shift"] == sh].set_index("method")
+        if not {"Vanilla", "B2-Instance Norm"} <= set(g.index):
+            continue
+        rows.append({"shift": sh, "auroc_vanilla": g.loc["Vanilla", "auroc_mean"],
+                     "auroc_instance_norm": g.loc["B2-Instance Norm", "auroc_mean"],
+                     "auroc_gain": g.loc["B2-Instance Norm", "auroc_mean"] - g.loc["Vanilla", "auroc_mean"],
+                     "fpr_vanilla": g.loc["Vanilla", "fpr_mean"], "fpr_b3": g.loc["B3", "fpr_mean"] if "B3" in g.index else np.nan})
+    v = pd.DataFrame(rows)
+    if len(v) < 2:
+        return v, "non évaluable"
+    refuted = bool((v.auroc_gain > margin).all())
+    return v, ("réfutée" if refuted else "non réfutée") + f" (critère de réfutation : gain d'AUROC > +{margin} sous les deux décalages)"
+
+
 def _json_safe(x):
     """JSON strict : NaN / infini -> null, types numpy -> types Python."""
     if isinstance(x, dict):
@@ -388,6 +500,18 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     qr4 = pd.concat(curves, ignore_index=True)
     qr4.to_csv(out / "qr4_calibration_size.csv", index=False)
 
+    # Tests appariés (Wilcoxon, Holm) sur les blocs du test sous éclairage modifié
+    sel_base = selected.removesuffix("+B3")
+    pairs = [(selected, "Vanilla", "f1"), (selected, "B3", "f1"), ("B3", "Vanilla", "f1"), ("B3", "Vanilla", "fpr"),
+             (selected, "B3", "fpr"), (selected, sel_base, "f1"), (sel_base, "Vanilla", "auroc"), ("B1", "Vanilla", "auroc")]
+    present = set(blocks.method)
+    ptests = paired_tests(blocks, [p for p in pairs if p[0] in present and p[1] in present and p[0] != p[1]])
+    ptests.to_csv(out / "paired_tests.csv", index=False)
+
+    # QR6 (1/2) : anomalies logiques, rappel par type de défaut
+    defects = recall_by_defect(images, ["Vanilla", "B3", selected])
+    defects.to_csv(out / "recall_by_defect.csv", index=False)
+
     # Pixel et coûts
     pix = pd.read_csv(results_dir / "pixel_metrics.csv")
     pix_t = pix[(pix.role == "test")]
@@ -404,6 +528,10 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     cost_summary = costs.groupby("variant")[cost_cols].mean().reset_index()
     extra_cols = [c for c in ["adapt_seconds", "calibration_seconds"] if c in pix.columns]
     cost_summary = cost_summary.merge(pix.groupby("variant")[extra_cols].mean().reset_index(), on="variant", how="left")
+    cpu = results_dir / "costs_cpu.csv"                 # QR5 sur processeur (python -m src.protocol.latency_cpu)
+    if cpu.exists():
+        c = pd.read_csv(cpu).groupby("variant")[["latency_cpu_p50_ms", "latency_cpu_p95_ms"]].mean().reset_index()
+        cost_summary = cost_summary.merge(c, on="variant", how="left")
     cost_summary.to_csv(out / "summary_costs.csv", index=False)
 
     # QR1, QR2, échangeabilité, résultats défavorables
@@ -423,6 +551,12 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
     ex_cond = next((c for c in sorted(scores.condition.unique()) if c.startswith("color_temperature")), sorted(scores.condition.unique())[-1])
     example = worked_example(scores, images, alpha, ex_seed, ex_cat, ex_cond)
 
+    qr6 = qr6_shifts(results_dir.parent / "protocol_qr6", alpha)
+    h9 = h9_verdict(defects, selected)
+    h8 = h8_verdict(results_dir.parent / "protocol_qr6")
+    h9[0].to_csv(out / "qr6_h9_logical.csv", index=False)
+    if h8:
+        h8[0].to_csv(out / "qr6_h8_blur_perspective.csv", index=False)
     summary = {
         "alpha": alpha, "n_min_calibration": min_calibration_size(alpha),
         "seeds": sorted(int(s) for s in scores.seed.unique()), "categories": sorted(scores.category.unique()),
@@ -440,13 +574,17 @@ def analyze(results_dir: Path, cfg: dict) -> dict:
         "exchangeability": (exch.groupby(["method", "calibrated_on", "tested_on"])[["fpr", "recall"]].mean().round(4)
                             .reset_index().to_dict(orient="records") if not exch.empty else []),
         "negative_results": negative.round(4).to_dict(orient="records"),
+        "paired_tests": ptests.round(6).to_dict(orient="records"),
+        "qr6_hypotheses": {"H9": h9[1], "H8": h8[1] if h8 else "pas encore calculé"},
         "categories_evaluated": sorted(scores.category.unique()),
         "run": {k: info.get(k) for k in ("git_commit", "device", "gpu", "torch", "duration_minutes")},
     }
     (out / "study_summary.json").write_text(json.dumps(_json_safe(summary), indent=2, ensure_ascii=False, allow_nan=False),
                                             encoding="utf-8")
     write_report(out, summary, overall, by_shift, sel_table, boot_test, boot_b3, (shading, shading_sev), qr4, pixel_summary, cost_summary,
-                 clean, example, blocks, extras={"qr1": qr1, "qr2": qr2, "exch": exch, "negative": negative, "by_cat": by_cat})
+                 clean, example, blocks, extras={"qr1": qr1, "qr2": qr2, "exch": exch, "negative": negative, "by_cat": by_cat,
+                                                 "ptests": ptests, "defects": defects, "qr6": qr6,
+                                                 "h8": h8, "h9": h9})
     make_figures(out, by_shift, qr4, boot_test, selected, summary["n_shifted_conditions"])
     return summary
 
@@ -456,6 +594,20 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
     shading, shading_sev = shading_pair
     extras = extras or {}
     qr1, qr2, exch, negative = (extras.get(k, pd.DataFrame()) for k in ("qr1", "qr2", "exch", "negative"))
+    ptests, defects = extras.get("ptests", pd.DataFrame()), extras.get("defects", pd.DataFrame())
+    qr6, h8, h9 = extras.get("qr6"), extras.get("h8"), extras.get("h9")
+    sel_m = s["selected_method"]
+    if not defects.empty:
+        piv = defects.pivot_table(index=["category", "defect_type", "logical"], columns=["method", "lighting"], values="recall").reset_index()
+        piv.columns = [" ".join(str(x) for x in c if x != "").strip() if isinstance(c, tuple) else c for c in piv.columns]
+        keep = ["category", "defect_type", "logical", "Vanilla origine", "Vanilla modifié", "B3 modifié", f"{sel_m} modifié"]
+        defects_tab = piv[[c for c in keep if c in piv.columns]].copy()
+        for c in defects_tab.columns[3:]:
+            defects_tab[c] = defects_tab[c].map(_fmt)
+        defects_tab["logical"] = defects_tab.logical.map({True: "**logique**", False: "aspect"})
+        defects_tab = defects_tab.rename(columns={"category": "Catégorie", "defect_type": "Défaut", "logical": "Nature"})
+    else:
+        defects_tab = pd.DataFrame()
     t = overall[overall.role == "test"].copy()
     alpha = s["alpha"]
     lines = [
@@ -491,6 +643,18 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
                                  f"{_fmt(r.get('delta_f1_vs_B3'))} [{_fmt(r.get('delta_f1_ci_low'))} ; {_fmt(r.get('delta_f1_ci_high'))}]"}
                                 for r in boot_b3.to_dict(orient="records")])),
         "", "Un intervalle de différence qui contient 0 signifie que le gain n'est **pas établi**.", "",
+        "## 3 bis. Tests appariés (Wilcoxon signé, correction de Holm)", "",
+        ("Mêmes blocs que plus haut (graine × catégorie × éclairage modifié, test) ; pour chaque paire, l'écart A − B bloc "
+         "par bloc. « Part des blocs où A fait mieux » : pour le FPR, mieux veut dire plus bas, donc l'écart négatif. "
+         "Les blocs partagent les mêmes images d'origine : ces p-valeurs complètent les intervalles bootstrap, elles ne les remplacent pas.")
+        if not ptests.empty else "(pas assez de blocs)", "",
+        _md_table(ptests.assign(mean_diff=ptests.mean_diff.map(lambda x: f"{x:+.3f}"),
+                                median_diff=ptests.median_diff.map(lambda x: f"{x:+.3f}"),
+                                share_better=[_fmt(1 - v if m == "fpr" else v, 2) for v, m in zip(ptests.share_better, ptests.metric)],
+                                p_value=ptests.p_value.map(lambda x: f"{x:.1e}"), p_holm=ptests.p_holm.map(lambda x: f"{x:.1e}"))
+                  .rename(columns={"method": "A", "versus": "B", "metric": "Mesure", "n_blocks": "Blocs", "mean_diff": "Écart moyen",
+                                   "median_diff": "Écart médian", "share_better": "Part des blocs où A fait mieux",
+                                   "p_value": "p", "p_holm": "p (Holm)"})) if not ptests.empty else "", "",
         "## 4. Par type d'éclairage (test)", "",
         _md_table(by_shift[(by_shift.role == "test") & by_shift.method.isin(["Vanilla", "B3", s["selected_method"]])]
                   .assign(F1=lambda d: d.f1_mean.map(_fmt), Rappel=lambda d: d.recall_mean.map(_fmt),
@@ -511,7 +675,9 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
         _md_table(qr4.assign(**{c: qr4[c].map(_fmt) for c in ["fpr_mean", "fpr_p90", "recall_mean", "f1_mean", "finite_share"]})
                   .rename(columns={"method": "Méthode", "n": "n", "fpr_mean": "FPR moyen", "fpr_p90": "FPR (90ᵉ centile)",
                                    "recall_mean": "Rappel", "f1_mean": "F1", "finite_share": "Part de seuils finis",
-                                   "draws": "Tirages"})) if not qr4.empty else "(pas assez d'images de calibration)",
+                                   "draws": "Tirages", "n_categories": "Catégories"})) if not qr4.empty else "(pas assez d'images de calibration)",
+        "", "n = 0 : aucune image du nouvel éclairage, la limite d'origine est gardée. Les grandes valeurs de n ne sont possibles "
+        "que pour les catégories qui ont assez d'images de calibration (colonne « Catégories »).",
         "", "## 7. Localisation (AU-PRO à FPR pixel 30 %, test)", "",
         "B3 ne modifie que le seuil image : sa localisation est celle de Vanilla.", "",
         _md_table(pixel.assign(**{c: pixel[c].map(_fmt) for c in ["au_pro_mean", "au_pro_std", "pixel_auroc_mean"]})
@@ -521,10 +687,17 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
         _md_table(costs.assign(**{c: costs[c].map(lambda x: _fmt(x, 1)) for c in costs.columns if c != "variant"})
                   .rename(columns={"variant": "Variante", "bank_mb": "Banque (Mo)", "bank_patches": "Patchs en banque",
                                    "fit_seconds": "Construction (s)",
-                                   "latency_p50_ms": "Latence p50 (ms)", "latency_p95_ms": "Latence p95 (ms)",
+                                   "latency_p50_ms": "Latence GPU p50 (ms)", "latency_p95_ms": "Latence GPU p95 (ms)",
+                                   "latency_cpu_p50_ms": "Latence processeur p50 (ms)",
+                                   "latency_cpu_p95_ms": "Latence processeur p95 (ms)",
                                    "peak_gpu_mb_category": "Pic mémoire GPU (Mo)",
                                    "adapt_seconds": "Adaptation B2 (s)", "calibration_seconds": "Calibration B3 (s)"})),
-        "", "Latence : une image, après 5 passages d'échauffement, sur 30 répétitions, sur l'appareil indiqué dans run_info.json. "
+        "", "Latence : une image, carte de chaleur comprise, après 5 passages d'échauffement, sur 30 répétitions ; GPU : "
+        "l'appareil indiqué dans run_info.json. "
+        + ("Processeur : mêmes artefacts et même mesure, refaite hors GPU (`costs_cpu.csv`) ; les variantes qui "
+           "s'adaptent à chaque éclairage (AdaBN, DUA, CORAL) n'y figurent pas. " if "latency_cpu_p50_ms" in costs.columns else
+           "Latence sur processeur pas encore mesurée (`python -m src.protocol.latency_cpu --data-root …`). ") +
+        "B3 ne change que le seuil : il ne coûte rien de plus à l'inférence. "
         "B1 garde exactement autant de patchs que Vanilla (budget égal) : son surcoût est à la construction, pas à l'inférence. "
         "Le pic mémoire GPU est mesuré par catégorie, toutes variantes chargées ; le pic de RAM du processus est dans run_info.json.", "",
         "## 9. Éclairage d'origine (contrôle)", "",
@@ -567,9 +740,30 @@ def write_report(out, s, overall, by_shift, sel, boot, boot_b3, shading_pair, qr
                                    "selected": s["selected_method"], "reference": "Référence", "delta": "Écart",
                                    "fpr_selected": f"FPR {s['selected_method']}", "fpr_reference": "FPR référence"}))
         if not negative.empty else "", "",
+        "## 15. QR6 (1/2) : anomalies logiques", "",
+        ("Rappel par type de défaut, test. Les anomalies **logiques** sont celles où la pièce est intacte mais retournée "
+         "ou mal placée (`metal_nut/flip`, `transistor/misplaced`) ; les autres sont des défauts d'aspect (rayure, "
+         "trou, couleur…). Hypothèse H9 dans `docs/HYPOTHESES.md`.") if not defects_tab.empty else "", "",
+        _md_table(defects_tab) if not defects_tab.empty else "", "",
+        (f"**H9 : {h9[1]}.** " + " ; ".join(f"{r.category}/{r.defect_type} : {_fmt(r.recall_logical)} contre "
+                                           f"{_fmt(r.recall_others_mean)} pour les autres défauts (écart {r.gap:+.3f})"
+                                           for r in h9[0].itertuples()) + f" — méthode {sel_m}, éclairages modifiés.")
+        if h9 is not None and not h9[0].empty else "", "",
+        "## 16. QR6 (2/2) : flou et perspective (décalages non photométriques)", "",
+        ("Graine 42, même protocole, deux décalages qui ne touchent pas la lumière (`results/protocol_qr6`). "
+         "Hypothèse H8 dans `docs/HYPOTHESES.md`.") if qr6 is not None else
+        ("Pas encore calculé : `python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm "
+         "--b1-variants --out results/protocol_qr6`, puis `python -m src.protocol.analyze_protocol --results results/protocol_qr6`."), "",
+        _md_table(qr6.assign(**{c: qr6[c].map(_fmt) for c in ["recall_mean", "fpr_mean", "f1_mean", "auroc_mean"]})
+                  .rename(columns={"method": "Méthode", "shift": "Décalage", "recall_mean": "Rappel", "fpr_mean": "FPR",
+                                   "f1_mean": "F1", "auroc_mean": "AUROC"})) if qr6 is not None else "", "",
+        (f"**H8 : {h8[1]}.** Intensité 3 : " + " ; ".join(
+            f"{'flou' if r.shift == 'blur' else 'perspective'} : AUROC {_fmt(r.auroc_vanilla)} → {_fmt(r.auroc_instance_norm)} "
+            f"({r.auroc_gain:+.3f}), FPR Vanilla {_fmt(r.fpr_vanilla)} → B3 {_fmt(r.fpr_b3)}" for r in h8[0].itertuples()) + ".")
+        if h8 is not None and not h8[0].empty else "", "",
         "## Limites", "",
         f"- Catégories évaluées : {', '.join(s['categories'])}.",
-        "- Changements d'éclairage synthétiques ; pas de validation sous éclairage réel (MVTec AD 2).",
+        "- Changements d'éclairage synthétiques ; validation sous éclairage réel à part (MVTec AD 2, `docs/MVTEC_AD2.md`).",
         "- Les graines font varier à la fois le découpage et le coreset.",
         "- Les intervalles bootstrap rééchantillonnent les images de test à seuil fixé : ils n'incluent pas la variabilité de la calibration (voir QR4 pour cet effet).",
         "- Les différentes conditions d'éclairage réutilisent les mêmes images originales : elles ne sont pas indépendantes.",
