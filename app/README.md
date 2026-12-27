@@ -67,6 +67,15 @@ vérifie que les poids du backbone sont les mêmes que pendant l'expérience et 
 après le redimensionnement, comme l'expérience. Un test vérifie que l'API renvoie exactement le
 score enregistré par l'expérience pour la même image et la même lumière.
 
+Ce test tourne sur des artefacts construits en CI (faux MVTec). Pour le refaire **avec les vrais
+modèles** (une fois les artefacts et MVTec AD en place) : des photos du test passent par
+`POST /predict` et leurs scores sont comparés à `results/protocol/scores.csv.gz` (calculés sur Kaggle).
+
+```bash
+python -m src.protocol.verify_app --data-root data/raw/mvtec_anomaly_detection
+# → results/protocol/verification_app/VERIFICATION_APP.md (144 analyses : 3 catégories × 6 photos × 4 lumières × 2 méthodes)
+```
+
 ## Le modèle de démonstration (`MODEL_BACKEND=mock`, par défaut)
 
 C'est un **mini-PatchCore sans réseau de neurones** (`app/models/mock.py`). Il garde en mémoire des

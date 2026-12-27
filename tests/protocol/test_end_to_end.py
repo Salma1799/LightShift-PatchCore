@@ -180,3 +180,16 @@ def test_app_reproduces_b1_methods(run, method):
                                              (scores.state == "adapted") & (scores.condition == name)].score.to_numpy(),
                                       cfg["decision"]["alpha"])
         assert model.auto_threshold("screw", "lightshift", cond) == pytest.approx(exp_thr)
+
+
+def test_verify_app_script_passes_through_the_api(run, tmp_path):
+    """Le script à lancer avec les vrais modèles : photos envoyées à POST /predict, scores comparés à scores.csv.gz."""
+    from src.protocol import verify_app
+
+    out, cfg = run
+    code = verify_app.main(["--data-root", cfg["data"]["root"], "--protocol-dir", str(out), "--splits", cfg["splits"]["out_dir"],
+                            "--categories", "screw", "--conditions", "clean", "brightness_s3", "--n", "2",
+                            "--out", str(tmp_path / "verif")])
+    d = pd.read_csv(tmp_path / "verif" / "verification_app.csv")
+    assert code == 0 and len(d) == 2 * 2 * 2 * 2 and d.ok.all()          # 4 photos × 2 éclairages × 2 méthodes
+    assert "Vérifié" in (tmp_path / "verif" / "VERIFICATION_APP.md").read_text(encoding="utf-8")
