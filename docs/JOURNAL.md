@@ -1,0 +1,75 @@
+# Journal d'expériences
+
+Ce qui a été lancé, quand, par qui, et où lire le résultat. Reconstruit à partir de l'historique Git
+du dépôt et des fichiers `run_info.json` écrits par chaque calcul ; les chiffres viennent des fichiers
+cités, pas de mémoire. Les entrées les plus récentes sont en bas.
+
+## 21 novembre 2026 : baseline exploratoire (Wissal Cheikh)
+
+- PatchCore avec anomalib sur `metal_nut`, `screw`, `transistor`, puis évaluation sous éclairages modifiés.
+- Résultat : AUROC image 0,996 / 0,969 / 0,991 sous l'éclairage d'origine (`results/baseline_metrics.csv`).
+- Limite connue, relevée ensuite par l'évaluation : seuils calibrés sur le test. Gardé comme document
+  historique (`docs/BASELINE.md`) ; remplacé par le protocole commun du 26 décembre.
+
+## 22 novembre 2026 : application, première version (Salma Bouziane Ouaritini)
+
+- API FastAPI (`/predict`, `/calibrate`, `/health`, `/metrics`), interface « banc d'inspection », comparaison
+  côte à côte, vue de dérive, latence p50 / p95, Docker, CI GitHub Actions.
+- Testée sur un mini-PatchCore de démonstration : pas encore de résultat scientifique.
+
+## 9 décembre 2026 : méthodes (Radwa Tourabi)
+
+- PatchCore accéléré, baseline E0, calibration conforme E3 (B3) et alignement B2 (branche `member2-methods`).
+
+## 26 décembre 2026 : protocole commun (Salma Bouziane Ouaritini)
+
+Réponse à l'évaluation : tout est fixé avant de regarder le test (`configs/protocol.yaml`, `docs/PROTOCOLE.md`).
+
+- Partitions figées **avant** toute augmentation, par image d'origine, avec empreinte SHA-256
+  (`data/splits/manifest.json`) ; validation et test séparés.
+- B1 à mémoire égale, quatre variantes B2, B3, leurs combinaisons ; ablations du sujet.
+- Hypothèses H1 à H7 écrites et datées avant le premier calcul (`docs/HYPOTHESES.md`).
+- Vérifié sur un faux MVTec (tests), pas encore sur les vraies images.
+
+## 27 décembre 2026 : calculs du protocole sur Kaggle (3 graines, 4 catégories)
+
+Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairages (origine + 5 familles × 3 intensités).
+
+| Graine | Lancé par | Durée (évaluation) | Ablations faites dans le même calcul | Fichier |
+|---|---|---|---|---|
+| 42 | Salma | 129 min | carpet | `protocol_seed_42/run_info.json` |
+| 456 | Salma (graine prévue pour Radwa) | 123 min | screw, transistor | `protocol_seed_456/run_info.json` |
+| 123 | Wissal | 124 min | metal_nut | `protocol_seed_123/run_info.json` |
+
+- Les trois graines ont été réunies dans `results/protocol/` puis analysées
+  (`python -m src.protocol.analyze_protocol`) → `results/protocol/summary/REPORT.md`.
+- Méthode retenue **sur la validation** par la règle fixée à l'avance : B2-Instance Norm + B3.
+- Test, 15 éclairages modifiés : FPR 0,562 (Vanilla) → 0,226 (B3) → 0,093 (méthode retenue) ;
+  F1 0,881 → 0,910 → 0,936 ; écart avec B3 : ΔF1 = +0,026 [0,022 ; 0,030].
+- Incident : une première tentative sur Colab a été coupée (limite de GPU gratuit) ; rien n'en a été gardé.
+  Les calculs sont passés sur Kaggle (sessions « Save & Run All », qui continuent navigateur fermé).
+
+## 27 décembre 2026 : analyses complémentaires
+
+- Verdict des hypothèses ajouté sous le tableau d'origine, qui n'a pas été modifié : 4 confirmées,
+  2 confirmées ou réfutées en partie, 3 réfutées, 1 non tranchée (`docs/HYPOTHESES.md`).
+- Ablations réunies sur les 4 catégories (`results/protocol/ablations/ABLATIONS_TOUTES_CATEGORIES.md`).
+- GO/NO-GO 1 : Vanilla d'origine contre PatchCore-10 % publié, sur le test officiel MVTec AD : 3 catégories
+  sur 4 à ± 1 point ; screw à −3,9 points (banque réduite à 60 % des images)
+  (`results/protocol/summary/REPRODUCTION_PATCHCORE.md`).
+- Suivi MLflow : les 42 runs (14 méthodes × 3 graines) et leur synthèse importés depuis `results/protocol`
+  (`python -m src.protocol.mlflow_log`).
+
+## 27 décembre 2026 : validation externe MVTec AD 2 (en cours)
+
+- Protocole et hypothèses A1 à A4 écrits **avant** le calcul (`docs/MVTEC_AD2.md`) ; sheet_metal et fruit_jelly,
+  graine 42, modèle inchangé.
+- Calcul lancé sur Kaggle (`notebooks/mvtec_ad2_kaggle.ipynb`) ; résultats attendus dans `results/mvtec_ad2/`.
+
+## Application, état au 27 décembre 2026
+
+- Branchée sur les modèles réels de l'étude (graine 42, `results/protocol/artifacts/`).
+- Ajouts : contour du vrai défaut, comparaison avant / après, vignettes de la pièce sous chaque éclairage,
+  onglet « Résultats de l'étude » lu dans les fichiers de résultats, explication de la règle B3 après chaque
+  recalibration, script de vérification application ↔ étude (`python -m src.protocol.verify_app`, à lancer
+  avec les vrais modèles).

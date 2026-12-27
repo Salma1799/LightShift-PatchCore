@@ -151,7 +151,9 @@ notebooks/protocole_colab.ipynb    exécution complète sur Google Colab (GPU gr
 notebooks/protocole_kaggle.ipynb   exécution complète sur Kaggle
 app/                         API FastAPI + interface web (membre 3)
 tests/                       tests de l'application et du protocole
-docs/                        protocole, hypothèses, reproduction, réponses à l'évaluation, baseline, contrat d'API, vidéo
+docs/                        protocole, données (DONNEES.md), journal d'expériences (JOURNAL.md), hypothèses,
+                             MVTec AD 2, reproduction, réponses à l'évaluation, baseline, contrat d'API, vidéo
+notebooks/mvtec_ad2_kaggle.ipynb   validation sous vrais éclairages (MVTec AD 2) sur Kaggle
 ```
 
 ## Limites

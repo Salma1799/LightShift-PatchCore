@@ -75,6 +75,11 @@ gradients spatiaux, présentée comme exploratoire.
 | QR1 et QR2 du sujet | Dérive des statistiques de canal par couche + corrélation de Spearman ; tableau AUROC contre F1 source / B3 / oracle |
 | Mémoire totale, pas seulement la banque (EQ02) | Pic mémoire GPU par catégorie et pic de RAM du processus ; temps de calibration B3 |
 | Démonstration accessible sans hébergement (EQ10) | Vidéo explicative de 3 min dans `docs/video/`, guide `docs/REPRODUIRE.md` (Colab, Kaggle, local) |
+| Reproduction de PatchCore face aux valeurs publiées (GO/NO-GO 1 du sujet) | `results/protocol/summary/REPRODUCTION_PATCHCORE.md` : 3 catégories sur 4 à ± 1 point, screw à −3,9 points (banque réduite) |
+| Validation externe sous vrais éclairages (sujet, semaine 11) | `docs/MVTEC_AD2.md` (protocole figé avant le calcul), `notebooks/mvtec_ad2_kaggle.ipynb`, résultats dans `results/mvtec_ad2/` |
+| Suivi MLflow (livrables du sujet) | `python -m src.protocol.mlflow_log` : un run par méthode et par graine, avec réglages, métriques et commit du calcul |
+| Journal d'expériences et documentation des données (livrables du sujet) | `docs/JOURNAL.md`, `docs/DONNEES.md` |
+| Application vérifiée avec les vrais modèles (EQ10) | `python -m src.protocol.verify_app` : scores de l'API comparés à `scores.csv.gz` |
 
 ## Limites qui restent
 
