@@ -922,9 +922,30 @@ Route & Rôle \\
 \caption{Routes de l'API (\texttt{docs/API\_CONTRACT.md}).}
 \end{table}
 
+\section{Organisation de l'interface}
+L'interface est organisée en six onglets, regroupés dans une barre latérale à gauche ; le haut de la page rappelle l'onglet ouvert, la
+pièce choisie (écrou, vis, transistor) et l'état du modèle chargé.
+\begin{table}[H]\centering\small
+\begin{tabular}{lp{11.6cm}}
+\toprule
+Onglet & Rôle \\
+\midrule
+Inspection & poser une pièce, changer la lumière (6 éclairages, 3 intensités), lire le verdict et les zones suspectes, comparer les trois méthodes \\
+Recalibration & recalculer la limite B3 à partir de pièces saines prises sous la nouvelle lumière, en choisissant le taux de fausses alertes toléré \\
+Dérive des scores & suivre le score de la pièce, rapporté à la limite de chaque méthode, sous les 15 lumières de l'expérience \\
+Historique & toutes les inspections, avec la limite utilisée et sa source ; erreurs par méthode ; export CSV \\
+Surveillance & état du service lu en direct dans l'API : modèle chargé, analyses, rejets, latences, limites actives \\
+Résultats de l'étude & les résultats du protocole, lus dans les fichiers de résultats (aucun chiffre écrit à la main) \\
+\bottomrule
+\end{tabular}
+\caption{Les six onglets de l'application.}
+\end{table}
+Les captures de ce chapitre sont faites en mode démonstration (pièces dessinées) : elles illustrent l'interface, pas des résultats
+expérimentaux. Avec les vrais modèles, les mêmes écrans affichent de vraies photos MVTec AD, avec le contour du vrai défaut, et
+l'indicateur en haut à droite affiche « Vrais modèles de l'étude ».
+\capture{vue_ensemble.png}{Vue d'ensemble : barre latérale des six onglets et onglet Inspection.}
+
 \section{Le banc d'inspection}
-Les captures suivantes sont faites en mode démonstration (pièces dessinées) : elles illustrent l'interface, pas des résultats
-expérimentaux. Avec les vrais modèles, les mêmes écrans affichent de vraies photos MVTec AD, avec le contour du vrai défaut.
 \capture[0.8]{cabine_defaut.png}{Pièce abîmée sous la lumière d'origine : défaut détecté et zones suspectes en rouge.}
 \capture[0.8]{cabine_lumiere_jaune.png}{La même lumière jaune trompe le modèle d'origine : une pièce saine est rejetée ; le conseil
 explique que c'est la lumière qui le trompe.}
@@ -937,12 +958,17 @@ score ; le graphique montre pourquoi la limite bouge.}
 \capture[0.8]{cabine_apres_recal.png}{Après recalibration, la même pièce saine redevient conforme.}
 \capture{historique.png}{Historique des inspections : verdict des trois méthodes, limite utilisée et heure de la recalibration ; erreurs
 comptées sur les pièces d'exemple ; export CSV.}
+\capture{surveillance.png}{Surveillance du service, mise à jour toutes les cinq secondes : modèle chargé, nombre d'analyses et de rejets,
+temps de réponse médian et p95, recalibrations, limite active de chaque méthode pour chaque pièce.}
 
 \section{L'onglet « Résultats de l'étude »}
 L'interface affiche aussi les résultats du protocole, lus directement dans les fichiers de résultats (aucun chiffre écrit à la main).
 \capture{etude_gaufres.png}{« Sur 100 pièces, combien d'erreurs ? » : fausses alertes et défauts manqués du modèle d'origine, de B3 et
 de LightShift.}
 \capture{etude_gonogo.png}{Les jalons GO/NO-GO du sujet, calculés depuis les résultats.}
+\capture{etude_tests.png}{Tests appariés (Wilcoxon, correction de Holm) : le gain ne vient pas du hasard.}
+\capture{etude_logique.png}{Anomalies logiques (pièce intacte mais mal placée) : rappel par type de défaut (hypothèse H9).}
+\capture{etude_qr6.png}{QR6 : flou et perspective, mêmes règles que l'étude (hypothèse H8).}
 \capture{etude_extra.png}{Généralisation à trois catégories jamais utilisées, méthode figée.}
 \capture{etude_comparaisons.png}{Les comparaisons demandées par le sujet (DUA, STFPM), lues dans les fichiers de résultats.}
 \capture{etude_ad2.png}{Le résultat défavorable sur MVTec AD 2, affiché tel quel avec son étiquette.}
@@ -961,12 +987,14 @@ données (\texttt{docs/DONNEES.md}) décrit les comptes, les types de défauts e
 
 \section{Qualité logicielle}
 \begin{itemize}
-\item \textbf{Tests} (\texttt{pytest}, 127 tests) : métriques sur cas jouets, alignement de statistiques, garantie de couverture de B3
+\item \textbf{Tests} (\texttt{pytest}, 128 tests) : métriques sur cas jouets, alignement de statistiques, garantie de couverture de B3
       sur données simulées, partitions disjointes et reproductibles, sélection qui ne lit jamais le test, B1 à mémoire égale, protocole
       complet sur un faux MVTec puis rechargé par l'application, API et historique.
 \item \textbf{Intégration continue} GitHub : tests de l'application et du protocole, construction de l'image Docker.
 \item \textbf{Docker} : \texttt{docker compose up --build} démarre l'application ; \texttt{INSTALL\_PROTOCOL=true} pour le mode protocole.
 \item \textbf{Reproductibilité} : notebooks Kaggle et Colab qui refont toute l'expérience ; empreintes SHA-256 des partitions.
+\item \textbf{Démo enregistrée} : \texttt{scripts/enregistrer\_demo.py} pilote l'application avec les vrais modèles, déroule le scénario
+      ci-dessous, et produit la vidéo sous-titrée et les captures du README.
 \end{itemize}
 
 \section{Scénario de démonstration}
@@ -977,6 +1005,7 @@ données (\texttt{docs/DONNEES.md}) décrit les comptes, les types de défauts e
 \item Recalibrer avec 20 pièces saines : la limite bouge, la pièce redevient conforme.
 \item Pièce abîmée sous la même lumière : le défaut est toujours détecté.
 \item Vue de dérive, puis historique : le modèle d'origine accumule les fausses alertes, LightShift non.
+\item Onglet « Surveillance » : nombre d'analyses, temps de réponse et limites actives, en direct.
 \item Onglet « Résultats de l'étude » : les vrais chiffres, y compris le résultat défavorable sur MVTec AD 2.
 \end{enumerate}
 
