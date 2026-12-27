@@ -80,7 +80,7 @@ gradients spatiaux, présentée comme exploratoire.
 | Suivi MLflow (livrables du sujet) | `python -m src.protocol.mlflow_log` : un run par méthode et par graine, avec réglages, métriques et commit du calcul |
 | Journal d'expériences et documentation des données (livrables du sujet) | `docs/JOURNAL.md`, `docs/DONNEES.md` |
 | Tests appariés et latence CPU/GPU (sujet §4.4) | Wilcoxon apparié + Holm sur 8 comparaisons (`REPORT.md` §3 bis) ; latence GPU T4 et processeur (`python -m src.protocol.latency_cpu`) |
-| QR6 : où les méthodes échouent (sujet) | Anomalies logiques : rappel par type de défaut, H9 réfutée (§15) ; flou et perspective : `notebooks/qr6_kaggle.ipynb`, H8 (§16) |
+| QR6 : où les méthodes échouent (sujet) | Anomalies logiques : rappel par type de défaut, H9 réfutée (§15) ; flou et perspective : classement fortement dégradé, Instance Norm aide sans rattraper, H8 réfutée (§16) |
 | Application vérifiée avec les vrais modèles (EQ10) | `python -m src.protocol.verify_app` : scores de l'API comparés à `scores.csv.gz` |
 
 ## Limites qui restent

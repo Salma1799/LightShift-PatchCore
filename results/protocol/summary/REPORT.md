@@ -354,11 +354,24 @@ Rappel par type de défaut, test. Les anomalies **logiques** sont celles où la 
 
 ## 16. QR6 (2/2) : flou et perspective (décalages non photométriques)
 
-Pas encore calculé : `python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6`, puis `python -m src.protocol.analyze_protocol --results results/protocol_qr6`.
+Graine 42, même protocole, deux décalages qui ne touchent pas la lumière (`results/protocol_qr6`). Hypothèse H8 dans `docs/HYPOTHESES.md`.
 
+| Méthode | Décalage | Rappel | FPR | F1 | AUROC |
+|---|---|---|---|---|---|
+| Vanilla | origine | 0.964 | 0.163 | 0.957 | 0.989 |
+| B3 | origine | 0.964 | 0.163 | 0.957 | 0.989 |
+| B2-Instance Norm | origine | 0.949 | 0.076 | 0.962 | 0.988 |
+| B2-Instance Norm+B3 | origine | 0.949 | 0.076 | 0.962 | 0.988 |
+| Vanilla | blur | 1.000 | 1.000 | 0.795 | 0.774 |
+| B3 | blur | 0.564 | 0.143 | 0.624 | 0.774 |
+| B2-Instance Norm | blur | 1.000 | 0.912 | 0.806 | 0.828 |
+| B2-Instance Norm+B3 | blur | 0.650 | 0.073 | 0.711 | 0.828 |
+| Vanilla | perspective | 0.997 | 0.769 | 0.819 | 0.893 |
+| B3 | perspective | 0.738 | 0.132 | 0.791 | 0.893 |
+| B2-Instance Norm | perspective | 0.987 | 0.473 | 0.921 | 0.941 |
+| B2-Instance Norm+B3 | perspective | 0.832 | 0.101 | 0.864 | 0.941 |
 
-
-
+**H8 : réfutée (critère de réfutation : gain d'AUROC > +0.005 sous les deux décalages).** Intensité 3 : flou : AUROC 0.699 → 0.765 (+0.066), FPR Vanilla 1.000 → B3 0.173 ; perspective : AUROC 0.829 → 0.906 (+0.076), FPR Vanilla 1.000 → B3 0.102.
 
 ## 17. Et sur d'autres catégories ? (méthode figée, hypothèse H10)
 

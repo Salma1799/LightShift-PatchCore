@@ -79,6 +79,12 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
   `notebooks/qr6_kaggle.ipynb`.
 - `src.protocol.latency_cpu` : latence sur processeur avec les artefacts de l'étude, ajoutée au tableau des coûts.
 
+## 27 décembre 2026 (soir) : QR6, flou et perspective
+
+- Calcul sur Kaggle (GPU T4, graine 42) ; résultats dans `results/protocol_qr6/`, repris en section 16 de `REPORT.md`.
+- H8 réfutée : Instance Norm gagne +0,066 (flou) et +0,076 (perspective) d'AUROC à l'intensité 3. Mais ces décalages font
+  chuter le classement de tous les modèles (AUROC de Vanilla 0,774 sous flou) : la recalibration ne suffit plus.
+
 ## 27 décembre 2026 (soir) : comparaisons DUA et STFPM
 
 - Calcul sur Kaggle (GPU T4) : DUA 34 min, STFPM 12 min (100 époques) ; résultats dans `results/protocol_dua/`, `results/stfpm/` et
