@@ -79,6 +79,13 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
   `notebooks/qr6_kaggle.ipynb`.
 - `src.protocol.latency_cpu` : latence sur processeur avec les artefacts de l'étude, ajoutée au tableau des coûts.
 
+## 27 décembre 2026 (soir) : extension à 3 nouvelles catégories
+
+- Hypothèse H10 écrite **avant** le calcul (`docs/HYPOTHESES.md`) : bottle, tile, wood, graine 42, méthode figée
+  (B2-Instance Norm + B3), aucun nouveau réglage.
+- `analyze_protocol --fixed-method` impose la méthode au lieu de la rechoisir ; résultats repris en section 17.
+- Calcul : `notebooks/categories_kaggle.ipynb`.
+
 ## Application, état au 27 décembre 2026
 
 - Branchée sur les modèles réels de l'étude (graine 42, `results/protocol/artifacts/`).

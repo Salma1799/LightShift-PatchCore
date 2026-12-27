@@ -122,6 +122,10 @@ python -m src.protocol.ablations
 python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6
 python -m src.protocol.analyze_protocol --results results/protocol_qr6 && python -m src.protocol.analyze_protocol
 
+# 3 nouvelles catégories (bottle, tile, wood), méthode figée, section 17 du rapport principal (hypothèse H10)
+python -m src.protocol.run_protocol --seeds 42 --categories bottle tile wood --variants instance_norm --b1-variants --out results/protocol_extra
+python -m src.protocol.analyze_protocol --results results/protocol_extra --fixed-method "B2-Instance Norm+B3" && python -m src.protocol.analyze_protocol
+
 # QR5 sur processeur, avec les vrais modèles (repris dans le tableau des coûts)
 python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection
 

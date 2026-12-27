@@ -360,6 +360,10 @@ Pas encore calculé : `python -m src.protocol.run_protocol --seeds 42 --shifts b
 
 
 
+## 17. Et sur d'autres catégories ? (méthode figée, hypothèse H10)
+
+Pas encore calculé : `notebooks/categories_kaggle.ipynb` (bottle, tile, wood, graine 42, méthode figée).
+
 ## Limites
 
 - Catégories évaluées : carpet, metal_nut, screw, transistor.

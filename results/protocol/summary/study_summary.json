@@ -2489,6 +2489,7 @@
     "H9": "réfutée (critère : rappel plus bas d'au moins 0.05 dans les deux catégories)",
     "H8": "pas encore calculé"
   },
+  "extra_categories": null,
   "categories_evaluated": [
     "carpet",
     "metal_nut",
