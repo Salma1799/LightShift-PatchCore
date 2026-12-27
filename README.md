@@ -69,8 +69,12 @@ Ce qu'il faut retenir :
   gain sur la validation diminue (+0,023 → +0,013) mais reste positif.
 - **Coûts** : environ 38 ms par image (p95 40 ms) pour toutes les variantes sauf Flat-field ; B1 coûte
   ×3 à la construction (184 s contre 62 s), rien à l'inférence.
-- **Hypothèses écrites avant** ([`docs/HYPOTHESES.md`](docs/HYPOTHESES.md)) : une partie est confirmée, d'autres sont
-  réfutées (par exemple B3 seul ne tient pas α, et 20 images de calibration ne suffisent pas à le stabiliser) ; elles sont gardées telles quelles.
+- **Hypothèses écrites avant** : verdict à la fin de [`docs/HYPOTHESES.md`](docs/HYPOTHESES.md) — 4 confirmées,
+  2 confirmées ou réfutées en partie, 3 réfutées (par exemple B3 seul ne tient pas α, et 20 images de calibration ne
+  suffisent pas à le stabiliser), 1 non tranchée. Le tableau d'origine n'a pas été modifié.
+- **Ablations** (validation, 4 catégories) : [`results/protocol/ablations/ABLATIONS_TOUTES_CATEGORIES.md`](results/protocol/ablations/ABLATIONS_TOUTES_CATEGORIES.md).
+  Les couches 2 + 3 réunies classent mieux que chacune seule ; la taille du coreset change peu Vanilla, alors que B1
+  gagne 2 à 3 points d'AUROC à 10 et 25 % ; CORAL a besoin d'environ 20 images cibles pour dépasser Vanilla.
 
 Référence historique (baseline anomalib, seuils non indépendants) : AUROC image moyenne
 0,951 sous ombrage et 0,951 sous température de couleur, contre 0,983 sous variation de

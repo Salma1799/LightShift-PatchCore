@@ -56,7 +56,8 @@ Ouvrir ensuite :
 | `protocol` | Après le notebook `notebooks/protocole_kaggle.ipynb` : mêmes modèles, mêmes limites que l'étude | `baseline`, `b3`, `lightshift` |
 
 ```bash
-# mode protocol : décompresser resultats.zip et artefacts_seed42.zip à la racine du dépôt
+# mode protocol : décompresser resultats.zip à la racine du dépôt, puis artefacts_seed42.zip dans results/protocol
+#   (tar -xf artefacts_seed42.zip -C results/protocol  →  results/protocol/artifacts/seed_42/*.pt)
 pip install -r requirements-app.txt -r requirements-protocol.txt
 MODEL_BACKEND=protocol MVTEC_ROOT=data/raw/mvtec_anomaly_detection python -m uvicorn app.api.main:app
 ```

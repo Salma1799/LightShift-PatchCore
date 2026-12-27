@@ -121,6 +121,7 @@ python -m src.protocol.splits --verify
 python -m src.protocol.run_protocol --artifacts          # --quick : graine 42, intensité 3
 python -m src.protocol.analyze_protocol                  # → results/protocol/summary/REPORT.md
 python -m src.protocol.ablations                         # → results/protocol/ablations/ABLATIONS.md
+python -m src.protocol.ablations_summary                 # → résumé sur toutes les catégories (ABLATIONS_TOUTES_CATEGORIES.md)
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,
