@@ -29,7 +29,7 @@ from src.protocol.metrics import auroc, average_precision, confusion, fpr_at_rec
 
 BLOCK = ["seed", "category", "condition", "shift", "severity"]
 METHOD_BASE = {"instance_norm": "B2-Instance Norm", "adabn": "B2-AdaBN", "coral": "B2-CORAL", "flatfield": "B2-Flat-field",
-               "b1": "B1", "b1_coral": "B1+B2-CORAL"}
+               "b1": "B1", "b1_coral": "B1+B2-CORAL", "dua": "B2-DUA", "stfpm": "STFPM"}
 METRICS = ("recall", "fpr", "f1", "auroc", "ap", "fpr_at_recall90", "calibration_gap")
 
 

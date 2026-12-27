@@ -124,6 +124,9 @@ python -m src.protocol.ablations                         # → results/protocol/
 python -m src.protocol.ablations_summary                 # → résumé sur toutes les catégories (ABLATIONS_TOUTES_CATEGORIES.md)
 python -m src.protocol.reproduction                      # → GO/NO-GO 1 : Vanilla d'origine contre les valeurs publiées
 python -m src.protocol.mlflow_log                        # → suivi MLflow (mlruns/), puis mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
+python -m src.protocol.run_protocol --seeds 42 --variants dua --b1-variants --out results/protocol_dua   # DUA (CVPR 2022)
+python -m src.protocol.stfpm --seed 42                   # STFPM : modèle de nature différente (§4.3 du sujet)
+python -m src.protocol.comparisons                       # → results/comparaisons/COMPARAISONS.md
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,

@@ -199,6 +199,7 @@ def main(argv=None):
     ap.add_argument("--seeds", type=int, nargs="*")
     ap.add_argument("--categories", nargs="*")
     ap.add_argument("--variants", nargs="*", help="variantes B2 (Vanilla est toujours incluse)")
+    ap.add_argument("--b1-variants", nargs="*", help="variantes B1 (par défaut celles de la configuration ; rien = aucune)")
     ap.add_argument("--severities", type=int, nargs="*")
     ap.add_argument("--quick", action="store_true", help="1 graine et sévérité 3 uniquement")
     ap.add_argument("--artifacts", action="store_true", help="sauvegarder les banques pour l'application")
@@ -219,6 +220,8 @@ def main(argv=None):
         overrides["data.categories"] = args.categories
     if args.variants:
         overrides["b2.variants"] = args.variants
+    if args.b1_variants is not None:
+        overrides["b1.variants"] = args.b1_variants
     if args.out:
         overrides["output.dir"] = args.out
     cfg = load_config(args.config, overrides)
