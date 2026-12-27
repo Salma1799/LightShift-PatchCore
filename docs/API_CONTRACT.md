@@ -20,6 +20,9 @@ Documentation interactive : `http://localhost:8000/docs` (générée automatique
 | `/preview` | POST | Vignettes de la pièce envoyée sous chaque éclairage (`normal` + les 5 changements), à la sévérité demandée ; même transformation que les expériences (256 × 256 puis éclairage), sans modèle. Sert aux boutons « Lumière de l'atelier » |
 | `/examples/{category}/contour` | GET | Contour du vrai défaut d'une photo MVTec défectueuse (`name` = valeur de `X-Example-Name`), en PNG transparent de la taille de la photo, tracé à partir du masque `ground_truth` de MVTec. 404 pour une pièce saine ou sans masque. L'interface le superpose à la photo et aux trois cartes de résultat (case « Vrai défaut ») |
 | `/metrics` | GET | Compteurs (analyses, décisions, latence moyenne, **p50 et p95**, seuils actuels) |
+| `/history` | GET | Historique des inspections : `inspections` (dernières pièces, les méthodes d'une même pièce regroupées par `inspection_id`, avec décision, score, limite, origine de la limite et heure de recalibration) et `summary` (par méthode : analyses, rejets, fausses alertes et défauts manqués quand la vérité est connue). `limit` = 30 par défaut |
+| `/history/export.csv` | GET | Tout l'historique en CSV (une ligne par analyse) |
+| `/history` | DELETE | Vide l'historique |
 
 Valeurs autorisées :
 - `category` : `metal_nut`, `screw`, `transistor`
@@ -142,6 +145,12 @@ post-processor d'anomalib, et la limite par défaut est la limite brute apprise 
 (`post_processor.image_threshold`). Le post-processor normalise et **coupe** les scores dans [0, 1] :
 sous un fort changement de lumière, toutes les images vaudraient 1,0 et la recalibration (B3) ne
 pourrait plus rien distinguer. `SCORE_MODE=normalized` rétablit les scores normalisés (limite 0,5).
+
+## Historique (`/predict` le remplit)
+
+`/predict` accepte deux champs facultatifs : `inspection_id` (regroupe les analyses d'une même pièce par plusieurs
+méthodes) et `truth` (`normal` ou `anomaly`, quand la vérité est connue, comme pour les pièces d'exemple). Chaque
+analyse ajoute une ligne à `app_state/history.csv`, relu au redémarrage.
 
 ## GET /metrics
 

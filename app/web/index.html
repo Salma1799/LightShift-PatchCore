@@ -345,6 +345,19 @@
   .history-list li[data-verdict="pass"] img { border-color: var(--pass); }
   .history-list li[data-verdict="fail"] img { border-color: var(--fail); }
   .history-empty { color: var(--ink-soft); font-size: .94rem; margin: 8px 0 0; }
+  .history-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+  .history-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .history-actions a.btn { text-decoration: none; }
+  .log { margin-top: 16px; display: grid; gap: 16px; }
+  .log table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 620px; }
+  .log th, .log td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .log th { color: var(--ink-soft); font-weight: 600; }
+  .log td.num, .log th.num { text-align: right; }
+  .log td small { color: var(--ink-soft); display: block; font-size: .78rem; }
+  .log .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .log h3 { margin: 0 0 4px; font-size: 1rem; }
+  .log .hint { margin: 0 0 8px; }
+  .log .err { color: var(--fail); font-weight: 650; }
 
   .banner { display: none; margin: 0 0 20px; padding: 12px 16px; border-radius: var(--radius-s); background: var(--fail-bg); color: #7A1F18; border: 1px solid #EBB8B2; }
   .banner.show { display: block; }
@@ -583,9 +596,27 @@
 
   <!-- ---------------------------------------------------------- historique -->
   <section class="history" aria-labelledby="histTitle">
-    <h2 id="histTitle">Pièces inspectées</h2>
+    <div class="history-head">
+      <h2 id="histTitle">Pièces inspectées</h2>
+      <div class="history-actions">
+        <a class="btn ghost" href="/history/export.csv" download id="histExport">Exporter en CSV</a>
+        <button class="btn ghost" type="button" id="histClear">Vider l'historique</button>
+      </div>
+    </div>
     <p class="history-empty" id="historyEmpty">Les pièces que vous inspectez apparaîtront ici, avec leur verdict.</p>
     <ul class="history-list" id="history"></ul>
+    <div class="log" id="log" hidden>
+      <div class="panel">
+        <h3>Erreurs de chaque méthode depuis le début de l'historique</h3>
+        <p class="hint">Comptées seulement sur les pièces d'exemple, dont on sait si elles sont saines ou abîmées.</p>
+        <div class="table-scroll" id="logSummary"></div>
+      </div>
+      <div class="panel">
+        <h3>Dernières inspections</h3>
+        <p class="hint">Chaque pièce est analysée par les trois méthodes. Sous chaque verdict, la limite utilisée et d'où elle vient.</p>
+        <div class="table-scroll" id="logTable"></div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -824,8 +855,11 @@
   }
 
   // ------------------------------------------------------------------ analyse
-  function predictForm(method) {
+  function predictForm(method, inspectionId) {
     const fd = new FormData();
+    if (inspectionId) fd.append("inspection_id", inspectionId);
+    const truth = { good: "normal", bad: "anomaly" }[state.image.kind];
+    if (truth) fd.append("truth", truth);
     fd.append("image", state.image.blob, state.image.name);
     fd.append("category", state.category);
     fd.append("method", method);
@@ -838,7 +872,8 @@
     const id = ++state.requestId;
     $("stage").dataset.busy = "true";
     const methods = ["baseline", "b3", "lightshift"];
-    const results = await Promise.allSettled(methods.map((m) => api("/predict", { method: "POST", body: predictForm(m) })));
+    const inspectionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const results = await Promise.allSettled(methods.map((m) => api("/predict", { method: "POST", body: predictForm(m, inspectionId) })));
     if (id !== state.requestId) return;   // une analyse plus récente est en cours
     $("stage").dataset.busy = "false";
     const byMethod = Object.fromEntries(methods.map((m, i) => [m, results[i]]));
@@ -849,6 +884,7 @@
     state.lastResults = byMethod; renderCompare();
     applyTruth();
     refreshLatency();
+    refreshLog();
     $("driftBtn").disabled = false;
     if (state.backend === "mock" && state.driftFor !== state.image.url) measureDrift();
   }
@@ -1111,6 +1147,40 @@
     $("history").innerHTML = state.history.map((h) =>
       `<li data-verdict="${h.fail ? "fail" : "pass"}"><img src="${h.src}" alt=""><div>${h.fail ? "Défaut" : "Conforme"}</div><div>${h.label}</div></li>`).join("");
   }
+
+  // ------------------------------------------------------------------ historique (journal de l'API)
+  const SRC_SHORT = { default: "limite d'origine", auto: "B3 pour cette lumière", calibrated: "recalibrée" };
+  const hhmm = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? "" : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+  async function refreshLog() {
+    let h;
+    try { h = await api("/history?limit=15"); } catch { return; }
+    $("log").hidden = !h.total_predictions;
+    if (!h.total_predictions) return;
+    const order = ["baseline", "b3", "lightshift"];
+    const sum = order.map((m) => h.summary.find((r) => r.method === m)).filter(Boolean);
+    const errs = (k, n) => (n ? `<span class="${k ? "err" : ""}">${k}</span> sur ${n}` : "–");
+    $("logSummary").innerHTML = `<table><thead><tr><th>Méthode</th><th class="num">Analyses</th><th class="num">Rejets</th>
+      <th class="num">Fausses alertes (pièces saines)</th><th class="num">Défauts manqués (pièces abîmées)</th></tr></thead><tbody>` +
+      sum.map((r) => `<tr><td>${METHOD_LABEL[r.method] || esc(r.method)}</td><td class="num">${r.inspected}</td><td class="num">${r.rejected}</td>
+        <td class="num">${errs(r.false_alarms, r.known_good)}</td><td class="num">${errs(r.missed, r.known_bad)}</td></tr>`).join("") + "</tbody></table>";
+    const TRUTH = { normal: "saine", anomaly: "abîmée" };
+    const cell = (x, truth) => {
+      if (!x) return "–";
+      const fail = x.decision === "anomaly";
+      const wrong = (truth === "normal" && fail) || (truth === "anomaly" && !fail);
+      const src = SRC_SHORT[x.threshold_source] || x.threshold_source;
+      return `<span class="verdict-chip" data-v="${wrong ? "ko" : fail ? "mid" : "ok"}">${fail ? "Rejet" : "Conforme"}${wrong ? (fail ? " · fausse alerte" : " · manqué") : ""}</span>
+        <small>${src}${x.calibrated_at ? ` à ${hhmm(x.calibrated_at)}` : ""}</small>`;
+    };
+    $("logTable").innerHTML = `<table><thead><tr><th>Heure</th><th>Pièce</th><th>Lumière</th><th>Vérité</th>${order.map((m) => `<th>${METHOD_LABEL[m]}</th>`).join("")}</tr></thead><tbody>` +
+      h.inspections.map((i) => `<tr><td>${hhmm(i.time)}</td><td>${esc(CATEGORIES[i.category] || i.category)}</td>
+        <td>${i.lighting === "origine" ? "normale" : esc((SHIFT_LABEL[i.lighting] || i.lighting).toLowerCase())}${i.severity ? `, ${SEV_LABEL[+i.severity] || i.severity}` : ""}</td>
+        <td>${TRUTH[i.truth] || "inconnue"}</td>${order.map((m) => `<td>${cell(i.methods[m], i.truth)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+  }
+  $("histClear").addEventListener("click", async () => {
+    try { await api("/history", { method: "DELETE" }); } catch { /* sans effet */ }
+    state.history = []; $("history").innerHTML = ""; $("historyEmpty").hidden = false; $("log").hidden = true;
+  });
 
   // ------------------------------------------------------------------ recalibration
   function minImages(alpha) { let n = 1; while (Math.ceil((n + 1) * (1 - alpha) - 1e-12) > n) n++; return n; }
@@ -1484,7 +1554,7 @@
   }
   window.addEventListener("hashchange", showView);
 
-  renderCategories(); renderLights(); updateRecalHint(); checkHealth(); loadStudy(); showView();
+  renderCategories(); renderLights(); updateRecalHint(); checkHealth(); loadStudy(); refreshLog(); showView();
 })();
 </script>
 </body>

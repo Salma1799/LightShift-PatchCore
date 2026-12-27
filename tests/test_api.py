@@ -323,3 +323,38 @@ def test_study_tab_files_for_paired_tests_and_qr6_are_allowlisted(client, tmp_pa
     assert client.get("/study/file/paired_tests").status_code == 200
     assert client.get("/study/file/recall_by_defect").status_code == 200
     assert client.get("/study/file/nope").status_code == 404
+
+
+# ------------------------------------------------------------------ /history
+def test_history_groups_methods_counts_errors_and_records_the_calibration(client, tmp_path):
+    good, bad = normal_image(3), defect_image(3)
+    for m in ("baseline", "b3"):
+        assert post_predict(client, good, method=m, shift="brightness", severity="3", inspection_id="p1",
+                            truth="normal").status_code == 200
+        assert post_predict(client, bad, method=m, inspection_id="p2", truth="anomaly").status_code == 200
+    h = client.get("/history").json()
+    assert h["total_predictions"] == 4 and [i["id"] for i in h["inspections"]] == ["p2", "p1"]
+    p1 = h["inspections"][1]
+    assert p1["lighting"] == "brightness" and p1["severity"] == "3" and p1["truth"] == "normal"
+    assert set(p1["methods"]) == {"baseline", "b3"}
+    s = {r["method"]: r for r in h["summary"]}
+    assert s["baseline"]["known_good"] == 1 and s["baseline"]["known_bad"] == 1
+    assert s["baseline"]["false_alarms"] == int(p1["methods"]["baseline"]["decision"] == "anomaly")
+
+    # une recalibration est tracée sur les inspections suivantes
+    files = [("images", (f"g{i}.png", png_bytes(normal_image(i)), "image/png")) for i in range(20, 40)]
+    assert client.post("/calibrate", data={"category": "screw", "method": "baseline", "alpha": "0.1"},
+                       files=files).status_code == 200
+    post_predict(client, good, method="baseline", inspection_id="p3", truth="normal")
+    last = client.get("/history?limit=1").json()["inspections"][0]["methods"]["baseline"]
+    assert last["threshold_source"] == "calibrated" and last["calibrated_at"]
+
+    # persistance, export et remise à zéro
+    from app.api.main import create_app
+    again = TestClient(create_app(backend="mock", state_dir=tmp_path))
+    assert again.get("/history").json()["total_predictions"] == 5
+    csv_text = client.get("/history/export.csv").text
+    assert csv_text.startswith("time,inspection_id,") and csv_text.count("\n") == 6
+    assert client.delete("/history").json()["removed"] == 5
+    assert client.get("/history").json()["total_predictions"] == 0
+    assert post_predict(client, good, truth="peut-etre").status_code == 422

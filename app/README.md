@@ -45,7 +45,7 @@ Ouvrir ensuite :
 | Comment le score dérive avec la lumière | **Vue de dérive** : pour chacune des 15 lumières, score ÷ limite de chaque méthode (échelle logarithmique, ligne d'alerte à ×1). Formes différentes par méthode (rond, carré, losange), survol pour les valeurs, tableau dans « Voir les valeurs » |
 | Ce que montre l'étude | Rappel, fausses alertes (FPR), F1 et intervalles à 95 % du protocole commun, lus dans `/study`. Rien n'est affiché tant que les vraies expériences n'ont pas tourné |
 | Recalibrer | Brique B3 : nouvelle limite calculée à partir de pièces saines sous la lumière choisie |
-| Pièces inspectées | Historique des dernières inspections avec leur verdict |
+| Pièces inspectées | **Historique** gardé par l'API (`app_state/history.csv`) : pour chaque pièce, le verdict des trois méthodes, la limite utilisée et d'où elle vient (limite d'origine, B3 pour cette lumière, ou recalibration avec son heure). Sur les pièces d'exemple, dont la vérité est connue, il compte les fausses alertes et les défauts manqués de chaque méthode. Export CSV et remise à zéro |
 
 ## Les trois modes (`MODEL_BACKEND`)
 
@@ -187,7 +187,8 @@ pièces d'exemple, l'interface servie, la vue de dérive et les percentiles de l
 5. **Pièce abîmée sous la même lumière** → toujours détectée.
 6. **Les trois méthodes sur la même pièce** → sous lumière jaune, le modèle d'origine se trompe ; B3 corrige avec le même score mais une limite adaptée ; LightShift corrige en stabilisant le score.
 7. **Vue de dérive** → d'un coup d'œil, le modèle d'origine passe au-dessus de sa limite à chaque lumière, B3 et LightShift restent autour de ×1.
-8. **Ce que montre l'étude** → les vrais chiffres du protocole commun (rappel et fausses alertes ensemble, avec intervalles).
+8. **Pièces inspectées** → le tableau d'erreurs : après quelques pièces saines sous lumière jaune, le modèle d'origine accumule les fausses alertes, LightShift non ; chaque ligne dit quelle limite a servi (et l'heure de la recalibration).
+9. **Ce que montre l'étude** → les vrais chiffres du protocole commun (rappel et fausses alertes ensemble, avec intervalles).
 
 ## Structure
 

@@ -16,7 +16,7 @@ from typing import Optional
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from app import config
 from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, DriftSeries, ErrorResponse,
@@ -24,6 +24,7 @@ from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, Drift
 from app.core.conformal import conformal_rank, conformal_threshold, is_anomaly, min_calibration_size
 from app.core.imaging import InvalidImageError, contour_png, decode_image, encode_png_base64, heatmap_overlay
 from app.core import mvtec, study_files
+from app.core.history import InspectionLog, group_inspections, summarize
 from app.core.lighting import apply_lighting_shift
 from app.core.thresholds import ThresholdStore
 from app.models.examples import draw_part
@@ -79,6 +80,7 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
     if hasattr(model, "warm_up") and os.getenv("WARM_UP", "1") == "1":   # évite qu'une première analyse lente fausse la latence p95
         threading.Thread(target=model.warm_up, args=(config.CATEGORIES, config.METHODS), daemon=True).start()
     store = ThresholdStore(state_dir or config.STATE_DIR)
+    log = InspectionLog(state_dir or config.STATE_DIR)
     metrics = Metrics()
 
     api = FastAPI(
@@ -207,6 +209,10 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         method: str = Form("baseline", description="baseline, b3 ou lightshift"),
         shift: Optional[str] = Form(None, description="Optionnel : simuler un éclairage (démo)"),
         severity: int = Form(1, description="Niveau du changement d'éclairage : 1, 2 ou 3"),
+        inspection_id: Optional[str] = Form(None, description="Optionnel : regroupe dans l'historique les "
+                                                               "analyses d'une même pièce par plusieurs méthodes"),
+        truth: Optional[str] = Form(None, description="Optionnel : 'normal' ou 'anomaly' si la vérité est connue "
+                                                      "(pièce d'exemple) ; sert à compter les erreurs dans l'historique"),
     ):
         check_category(category)
         check_method(method)
@@ -214,6 +220,8 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             raise HTTPException(422, f"Shift inconnu '{shift}'. Valeurs : {config.SHIFTS}")
         if severity not in config.SEVERITIES:
             raise HTTPException(422, f"Sévérité invalide {severity}. Valeurs : {config.SEVERITIES}")
+        if truth not in (None, "", "normal", "anomaly"):
+            raise HTTPException(422, "truth doit valoir 'normal' ou 'anomaly'.")
 
         rgb = await read_image(image)
         condition = (shift, severity) if shift is not None else CLEAN
@@ -230,6 +238,12 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         threshold, source = current_threshold(category, method, condition)
         decision = "anomaly" if is_anomaly(pred.score, threshold) else "normal"
         metrics.record_prediction(decision, elapsed_ms)
+        saved = store.get(model.name, method, category) if source == "calibrated" else None
+        log.add(inspection_id=(inspection_id or "")[:64], category=category, method=method,
+                lighting=shift or "origine", severity=severity if shift else "", score=round(pred.score, 6),
+                threshold=round(threshold, 6), threshold_source=source,
+                calibrated_at=saved["calibrated_at"] if saved else "", decision=decision, truth=truth or "",
+                image_name=(image.filename or "")[:120], model_version=model.version)
 
         return PredictResponse(
             category=category, method=method, score=round(pred.score, 6),
@@ -369,6 +383,23 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             raise HTTPException(404, f"Fichier de résultats « {name} » indisponible.")
         media = "image/png" if path.suffix == ".png" else "text/csv; charset=utf-8"
         return FileResponse(path, media_type=media)
+
+    @api.get("/history")
+    def history(limit: int = 30):
+        """Historique des inspections : les dernières pièces (toutes méthodes regroupées) et, par méthode, les
+        rejets, fausses alertes et défauts manqués (quand la vérité est connue)."""
+        rows = log.rows()
+        return {"total_predictions": len(rows), "summary": summarize(rows),
+                "inspections": group_inspections(rows, max(1, min(int(limit), 500)))}
+
+    @api.get("/history/export.csv", response_class=PlainTextResponse)
+    def history_csv():
+        return PlainTextResponse(log.csv_text(), media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": "attachment; filename=historique_inspections.csv"})
+
+    @api.delete("/history")
+    def history_clear():
+        return {"removed": log.clear()}
 
     @api.get("/metrics")
     def get_metrics():
