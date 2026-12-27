@@ -47,3 +47,14 @@ avec la règle de réfutation écrite pour chaque hypothèse. Chiffres : `result
 | H7 | **Confirmée en partie** | Meilleur gain d'AUROC de B2 : +0,014 sur carpet contre +0,021 en moyenne sur les objets. Mais sur carpet, l'ombrage n'est pas le cas le plus difficile (AUROC de Vanilla 0,989 sous ombrage, la plus haute des cinq familles) |
 
 Bilan : 4 confirmées, 2 confirmées ou réfutées en partie, 3 réfutées, 1 non tranchée.
+
+## Hypothèses ajoutées pour QR6 (écrites le 27 décembre 2026 vers 18 h 45, avant le calcul)
+
+QR6 du sujet : « Les méthodes échouent sur décalages non photométriques (flou, perspective) et sur anomalies
+logiques ». Ces deux hypothèses sont écrites avant tout calcul de ces cas. Pour H9, les scores existaient déjà (ce sont
+ceux de l'étude), mais le rappel par type de défaut n'avait encore été calculé pour aucune catégorie hors ombrage.
+
+| # | Question | Hypothèse (prédiction) | Elle est réfutée si… | Où le lire |
+|---|---|---|---|---|
+| H8 | QR6 : flou et perspective | Sous le flou et la perspective (intensité 3, graine 42), B2-Instance Norm n'améliore pas l'AUROC de Vanilla (gain ≤ +0,005), alors qu'il l'améliore sous les éclairages ; B3 réduit encore le FPR de Vanilla | Gain d'AUROC de B2-Instance Norm > +0,005 sous les deux décalages | `REPORT.md`, section QR6 (2/2) |
+| H9 | QR6 : anomalies logiques | Sous éclairage modifié, la méthode retenue détecte moins bien les anomalies logiques (écrou retourné `metal_nut/flip`, transistor déplacé ou absent `transistor/misplaced`) que les défauts d'aspect de la même catégorie : rappel plus bas d'au moins 0,05 | Rappel sur l'anomalie logique ≥ rappel moyen des autres défauts de la catégorie − 0,05, pour les deux catégories | `REPORT.md`, section QR6 (1/2) |
