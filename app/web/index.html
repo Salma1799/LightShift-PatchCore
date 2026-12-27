@@ -346,6 +346,12 @@
   .history-list li[data-verdict="pass"] img { border-color: var(--pass); }
   .history-list li[data-verdict="fail"] img { border-color: var(--fail); }
   .history-empty { color: var(--ink-soft); font-size: .94rem; margin: 8px 0 0; }
+  .monitor { margin-top: 8px; }
+  .mon-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0; }
+  .mon-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 16px; }
+  .mon-card p { margin: 0; color: var(--ink-soft); font-size: .86rem; }
+  .mon-card strong { display: block; font-size: 1.6rem; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .mon-card small { color: var(--ink-soft); }
   .history-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
   .history-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .history-actions a.btn { text-decoration: none; }
@@ -384,7 +390,11 @@
 </header>
 
 <nav class="views" aria-label="Vues">
-  <a href="#banc" data-view="banc" aria-current="page">Banc d'inspection</a>
+  <a href="#inspection" data-view="inspection" aria-current="page">Inspection</a>
+  <a href="#recalibration" data-view="recalibration">Recalibration</a>
+  <a href="#derive" data-view="derive">Dérive des scores</a>
+  <a href="#historique" data-view="historique">Historique</a>
+  <a href="#surveillance" data-view="surveillance">Surveillance</a>
   <a href="#etude" data-view="etude">Résultats de l'étude</a>
 </nav>
 
@@ -397,7 +407,7 @@
 <main id="view-banc">
   <div class="banner" id="banner" role="alert"></div>
 
-  <section class="bench">
+  <section class="bench" data-tab="inspection">
     <!-- ---------------------------------------------------------- cabine -->
     <div>
       <div class="booth">
@@ -501,7 +511,7 @@
   </section>
 
   <!-- ---------------------------------------------------------- côte à côte -->
-  <section class="duo" aria-labelledby="duoTitle">
+  <section class="duo" data-tab="inspection" aria-labelledby="duoTitle">
     <h2 id="duoTitle">Les trois méthodes sur la même pièce</h2>
     <p class="hint">Même photo, même lumière. B3 garde le modèle d'origine et recalcule seulement la limite pour cette lumière ; LightShift est la méthode retenue sur la validation.</p>
     <div class="duo-grid">
@@ -524,7 +534,7 @@
   </section>
 
   <!-- ---------------------------------------------------------- dérive -->
-  <section class="drift" aria-labelledby="driftTitle">
+  <section class="drift" data-tab="derive" aria-labelledby="driftTitle">
     <div class="drift-head">
       <div>
         <h2 id="driftTitle">Comment le score dérive avec la lumière</h2>
@@ -550,7 +560,7 @@
   <!-- ---------------------------------------------------------- étude -->
 
   <!-- ---------------------------------------------------------- recalibration -->
-  <section class="recal" aria-labelledby="recalTitle">
+  <section class="recal" data-tab="recalibration" aria-labelledby="recalTitle">
     <div class="recal-why">
       <h2 id="recalTitle">Recalibrer pour une nouvelle lumière</h2>
       <p>Quand la lumière change, même une pièce parfaite peut paraître suspecte. Plutôt que de réentraîner le modèle, on lui montre quelques pièces saines sous la nouvelle lumière et il ajuste sa limite.</p>
@@ -562,6 +572,7 @@
     </div>
     <div class="panel">
       <div class="recal-light"><span class="swatch" id="recalSwatch"></span><span id="recalLightLabel">Lumière : normale</span></div>
+          <p class="hint" style="margin:6px 0 0">Pour changer de lumière, utilisez la console « Lumière de l'atelier » de l'onglet <a href="#inspection">Inspection</a>.</p>
 
       <div class="field">
         <span>Pièces saines à utiliser</span>
@@ -597,7 +608,7 @@
   </section>
 
   <!-- ---------------------------------------------------------- historique -->
-  <section class="history" aria-labelledby="histTitle">
+  <section class="history" data-tab="historique" aria-labelledby="histTitle">
     <div class="history-head">
       <h2 id="histTitle">Pièces inspectées</h2>
       <div class="history-actions">
@@ -618,6 +629,20 @@
         <p class="hint">Chaque pièce est analysée par les trois méthodes. Sous chaque verdict, la limite utilisée et d'où elle vient.</p>
         <div class="table-scroll" id="logTable"></div>
       </div>
+    </div>
+  </section>
+  <!-- ---------------------------------------------------------- surveillance -->
+  <section class="monitor" data-tab="surveillance" aria-labelledby="monTitle">
+    <div class="history-head">
+      <h2 id="monTitle">Surveillance du service</h2>
+      <p class="hint" id="monUpdated"></p>
+    </div>
+    <p class="hint">État du modèle et compteurs lus en direct dans l'API (<code>/health</code> et <code>/metrics</code>), mis à jour toutes les 5 secondes.</p>
+    <div class="mon-cards" id="monCards"></div>
+    <div class="panel log">
+      <h3>Limites actives, par méthode et par pièce</h3>
+      <p class="hint">« d'origine » : limite apprise sous la lumière normale ; « recalibrée » : limite B3 calculée par l'opérateur.</p>
+      <div class="table-scroll" id="monThresholds"></div>
     </div>
   </section>
 </main>
@@ -778,8 +803,9 @@
       state.calibPool = h.calibration_pool || {};
       updateRecalHint();
       if (h.status !== "ok") { st.dataset.state = "down"; st.lastElementChild.textContent = "Modèle indisponible"; showBanner("Le modèle n'est pas chargé (fichiers du modèle manquants). Les analyses sont impossibles pour l'instant."); }
-      else if (h.model_backend === "mock") { st.dataset.state = "demo"; st.lastElementChild.textContent = "Modèle de démonstration"; st.title = "Les scores sont simulés : le vrai PatchCore n'est pas encore branché."; }
-      else { st.dataset.state = "ok"; st.lastElementChild.textContent = "PatchCore connecté"; }
+      else if (h.model_backend === "mock") { st.dataset.state = "demo"; st.lastElementChild.textContent = "Modèle de démonstration"; st.title = "Les scores sont simulés : le vrai PatchCore n'est pas encore branché.";
+        showBanner("Mode démonstration : les vrais modèles de l'étude n'ont pas été trouvés. Placez les artefacts dans results/protocol/artifacts (ou indiquez leur dossier avec PROTOCOL_DIR), installez torch et timm, puis relancez : l'application les chargera toute seule (voir app/README.md)."); }
+      else { st.dataset.state = "ok"; st.lastElementChild.textContent = h.model_backend === "protocol" ? "Vrais modèles de l'étude" : "PatchCore connecté"; }
     } catch {
       st.dataset.state = "down"; st.lastElementChild.textContent = "Serveur injoignable";
       showBanner("Le serveur ne répond pas. Lancez l'API avec : python -m uvicorn app.api.main:app");
@@ -1556,12 +1582,46 @@
     } catch { missing("etVer", "Pas encore lancé avec les vrais modèles : python -m src.protocol.verify_app (voir app/README.md)."); }
   }
 
+  const TABS = ["inspection", "recalibration", "derive", "historique", "surveillance", "etude"];
+  let monTimer = null;
   function showView() {
-    const v = location.hash === "#etude" ? "etude" : "banc";
-    $("view-banc").hidden = v !== "banc"; $("steps").hidden = v !== "banc"; $("categories").hidden = v !== "banc";
-    $("view-etude").hidden = v !== "etude";
+    const h = location.hash.replace("#", "");
+    const v = TABS.includes(h) ? h : (h === "banc" ? "inspection" : "inspection");
+    const bench = v !== "etude";
+    $("view-banc").hidden = !bench; $("view-etude").hidden = bench;
+    $("steps").hidden = !["inspection", "recalibration", "derive"].includes(v);
+    $("categories").hidden = !["inspection", "recalibration", "derive", "surveillance"].includes(v);
+    document.querySelectorAll("#view-banc [data-tab]").forEach((sec) => (sec.hidden = sec.dataset.tab !== v));
     document.querySelectorAll(".views a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    clearInterval(monTimer);
     if (v === "etude") loadEtude();
+    if (v === "historique") refreshLog();
+    if (v === "surveillance") { refreshMonitor(); monTimer = setInterval(refreshMonitor, 5000); }
+    if (v === "derive" && !state.image) { $("driftEmpty").hidden = false; $("driftEmpty").textContent = "Posez d'abord une pièce dans l'onglet Inspection, puis revenez mesurer sa dérive."; }
+    window.scrollTo(0, 0);
+  }
+  async function refreshMonitor() {
+    try { await renderMonitor(); } catch (e) { console.error("surveillance", e); }
+  }
+  async function renderMonitor() {
+    let h, m;
+    try { [h, m] = await Promise.all([api("/health"), api("/metrics")]); } catch { $("monCards").innerHTML = `<p class="pending">Serveur injoignable.</p>`; return; }
+    const BK = { protocol: "Vrais modèles de l'étude", patchcore: "PatchCore (anomalib)", mock: "Modèle de démonstration" };
+    const card = (t, v, sub) => `<div class="mon-card"><p>${t}</p><strong>${v}</strong><small>${sub || ""}</small></div>`;
+    const d = m.decisions || {};
+    $("monCards").innerHTML = [
+      card("Modèle chargé", h.model_loaded ? "Oui" : "Non", `${BK[h.model_backend] || h.model_backend} · ${esc(h.model_version || "")}`),
+      card("Analyses", m.predict_requests, `${m.predict_errors} erreur(s)`),
+      card("Rejets", d.anomaly || 0, `${d.normal || 0} pièce(s) conforme(s)`),
+      card("Temps médian", m.latency_ms.p50 == null ? "–" : `${Math.round(m.latency_ms.p50)} ms`, `95 % sous ${m.latency_ms.p95 == null ? "–" : Math.round(m.latency_ms.p95) + " ms"}`),
+      card("Recalibrations", m.calibrations, "depuis le démarrage"),
+    ].join("");
+    const SRC = { default: "d'origine", calibrated: "recalibrée", auto: "B3 pour la lumière", unavailable: "indisponible" };
+    const cats = Object.keys(CATEGORIES), meths = ["baseline", "b3", "lightshift"];
+    $("monThresholds").innerHTML = `<table><thead><tr><th>Pièce</th>${meths.map((x) => `<th>${METHOD_LABEL[x]}</th>`).join("")}</tr></thead><tbody>` +
+      cats.map((c) => `<tr><td>${CATEGORIES[c]}</td>${meths.map((x) => { const t = (m.thresholds || {})[`${x}:${c}`];
+        return `<td>${t && t.threshold != null ? `${(+t.threshold).toFixed(3).replace(".", ",")} <small>${SRC[t.source] || t.source}</small>` : "–"}</td>`; }).join("")}</tr>`).join("") + "</tbody></table>";
+    $("monUpdated").textContent = `Mis à jour à ${new Date().toLocaleTimeString("fr-FR")}`;
   }
   window.addEventListener("hashchange", showView);
 
