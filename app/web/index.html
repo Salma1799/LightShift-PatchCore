@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LightShift · Banc d'inspection</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231D2A33'/%3E%3Crect x='8' y='7' width='16' height='3' rx='1.5' fill='%23F2B33D'/%3E%3Cpath d='M16 13l6 3.5v7L16 27l-6-3.5v-7z' fill='%23E6EAEC'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjI0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJjb25lIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjJCMzNEIiBzdG9wLW9wYWNpdHk9IjAuNTUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGMkIzM0QiIHN0b3Atb3BhY2l0eT0iMCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiByeD0iNTIiIGZpbGw9IiMxRDJBMzMiLz48cGF0aCBkPSJNODYgNTggTDE1NCA1OCBMMTk2IDIxMCBMNDQgMjEwIFoiIGZpbGw9InVybCgjY29uZSkiLz48cmVjdCB4PSI3OCIgeT0iNDQiIHdpZHRoPSI4NCIgaGVpZ2h0PSIxMiIgcng9IjYiIGZpbGw9IiNGMkIzM0QiLz48cmVjdCB4PSI1OCIgeT0iOTIiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNGRkYxRDEiLz48cmVjdCB4PSIxMDIiIHk9IjkyIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRjdFQkQzIi8+PHJlY3QgeD0iMTQ2IiB5PSI5MiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjU4IiB5PSIxMzYiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNGNUU5RDIiLz48cmVjdCB4PSIxMDIiIHk9IjEzNiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjE0NiIgeT0iMTM2IiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRENFMUU0Ii8+PHJlY3QgeD0iMTQzIiB5PSIxMzMiIHdpZHRoPSI0MiIgaGVpZ2h0PSI0MiIgcng9IjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0M4MzcyRCIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHJlY3QgeD0iNTgiIHk9IjE4MCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjEwMiIgeT0iMTgwIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRENFMUU0Ii8+PHJlY3QgeD0iMTQ2IiB5PSIxODAiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNDRUQ2REIiLz48L3N2Zz4=">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
@@ -43,7 +43,8 @@
     display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
     padding: 18px clamp(16px, 4vw, 40px); background: var(--panel); border-bottom: 1px solid var(--line);
   }
-  .brand { display: flex; align-items: baseline; gap: 12px; margin-right: auto; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .brand-logo { width: 34px; height: 34px; flex: none; }
   .brand h1 {
     margin: 0; font-size: 1.55rem; line-height: 1; font-weight: 850; letter-spacing: -0.01em;
     font-variation-settings: "wdth" 125;
@@ -374,6 +375,7 @@
 
 <header class="topbar">
   <div class="brand">
+    <img class="brand-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgMjQwIiB3aWR0aD0iMjQwIiBoZWlnaHQ9IjI0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJjb25lIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjJCMzNEIiBzdG9wLW9wYWNpdHk9IjAuNTUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGMkIzM0QiIHN0b3Atb3BhY2l0eT0iMCIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiByeD0iNTIiIGZpbGw9IiMxRDJBMzMiLz48cGF0aCBkPSJNODYgNTggTDE1NCA1OCBMMTk2IDIxMCBMNDQgMjEwIFoiIGZpbGw9InVybCgjY29uZSkiLz48cmVjdCB4PSI3OCIgeT0iNDQiIHdpZHRoPSI4NCIgaGVpZ2h0PSIxMiIgcng9IjYiIGZpbGw9IiNGMkIzM0QiLz48cmVjdCB4PSI1OCIgeT0iOTIiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNGRkYxRDEiLz48cmVjdCB4PSIxMDIiIHk9IjkyIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRjdFQkQzIi8+PHJlY3QgeD0iMTQ2IiB5PSI5MiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjU4IiB5PSIxMzYiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNGNUU5RDIiLz48cmVjdCB4PSIxMDIiIHk9IjEzNiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjE0NiIgeT0iMTM2IiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRENFMUU0Ii8+PHJlY3QgeD0iMTQzIiB5PSIxMzMiIHdpZHRoPSI0MiIgaGVpZ2h0PSI0MiIgcng9IjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0M4MzcyRCIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHJlY3QgeD0iNTgiIHk9IjE4MCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0iI0U5RTZERCIvPjxyZWN0IHg9IjEwMiIgeT0iMTgwIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI2IiBmaWxsPSIjRENFMUU0Ii8+PHJlY3QgeD0iMTQ2IiB5PSIxODAiIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgcng9IjYiIGZpbGw9IiNDRUQ2REIiLz48L3N2Zz4=" alt="" width="34" height="34">
     <h1>LightShift</h1>
     <p>Contrôle qualité qui ne se laisse pas tromper par la lumière</p>
   </div>

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo_lightshift_complet.svg" alt="LightShift-PatchCore" width="420"></p>
+
 # LightShift-PatchCore
 
 Détection d'anomalies industrielles (PatchCore, MVTec AD) **robuste aux changements d'éclairage**.
