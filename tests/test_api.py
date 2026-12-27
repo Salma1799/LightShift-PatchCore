@@ -309,24 +309,3 @@ def test_study_files_are_served_from_an_allowlist_only(client, tmp_path, monkeyp
     for bad in ["../../app/config.py", "summary%2Fsummary_costs.csv", "REPORT"]:  # hors de la liste
         assert client.get(f"/study/file/{bad}").status_code == 404
 
-
-def test_hypotheses_are_read_with_their_verdict(tmp_path):
-    from app.core.study_files import hypotheses
-    md = tmp_path / "H.md"
-    md.write_text("""# Hypothèses
-| # | Question | Hypothèse (prédiction) | Elle est réfutée si… | Où le lire |
-|---|---|---|---|---|
-| H1 | QR1 | La couche 2 dérive plus | ρ < 0,3 | §1 |
-| H2 | QR2 | Le seuil casse | FPR < 0,5 | §2 |
-
-## Verdict après les expériences (ajouté)
-
-| # | Verdict | Ce que disent les données |
-|---|---|---|
-| H1 | **Réfutée** | ρ = 0,1 |
-| H2 | **Confirmée** | FPR 0,56 |
-""", encoding="utf-8")
-    h = hypotheses(md)
-    assert [x["id"] for x in h] == ["H1", "H2"]
-    assert h[0] == {"id": "H1", "question": "QR1", "prediction": "La couche 2 dérive plus", "verdict": "Réfutée", "evidence": "ρ = 0,1"}
-    assert hypotheses(tmp_path / "absent.md") == []

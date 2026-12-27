@@ -4,7 +4,6 @@ Seuls les fichiers listés ici sont servis (pas de chemin libre). Tous sont prod
 protocole : aucun chiffre n'est écrit à la main dans l'interface.
 """
 
-import re
 from pathlib import Path
 
 from app import config
@@ -34,29 +33,3 @@ def path_of(name: str) -> Path | None:
     root = config.PROTOCOL_DIR if base == "protocol" else config.REPO_ROOT / "results"
     p = root / rel
     return p if p.is_file() else None
-
-
-def _rows(lines: list[str]) -> list[list[str]]:
-    """Lignes d'un tableau Markdown -> cellules (sans la ligne de séparation)."""
-    out = []
-    for line in lines:
-        if not line.startswith("|") or re.match(r"^\|\s*-", line):
-            continue
-        out.append([c.strip() for c in line.strip().strip("|").split("|")])
-    return out[1:]  # sans l'en-tête
-
-
-def hypotheses(md: Path | None = None) -> list[dict]:
-    """Hypothèses écrites avant les calculs et leur verdict, lus dans docs/HYPOTHESES.md."""
-    md = md or config.REPO_ROOT / "docs" / "HYPOTHESES.md"
-    if not md.is_file():
-        return []
-    text = md.read_text(encoding="utf-8")
-    before, _, after = text.partition("## Verdict après les expériences")
-    plain = lambda s: re.sub(r"[*`]", "", s)
-    preds = {r[0]: {"question": plain(r[1]), "prediction": plain(r[2])} for r in _rows(before.splitlines()) if len(r) >= 3}
-    out = []
-    for r in _rows(after.splitlines()):
-        if len(r) >= 3 and r[0] in preds:
-            out.append({"id": r[0], **preds[r[0]], "verdict": plain(r[1]), "evidence": plain(r[2])})
-    return out

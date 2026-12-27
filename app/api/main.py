@@ -369,11 +369,6 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         media = "image/png" if path.suffix == ".png" else "text/csv; charset=utf-8"
         return FileResponse(path, media_type=media)
 
-    @api.get("/study/hypotheses")
-    def study_hypotheses():
-        """Hypothèses écrites avant les calculs (docs/HYPOTHESES.md) et leur verdict."""
-        return study_files.hypotheses()
-
     @api.get("/metrics")
     def get_metrics():
         snap = metrics.snapshot()

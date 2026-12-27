@@ -155,7 +155,7 @@
   .cmp-label.a { left: 10px; } .cmp-label.b { right: 10px; }
   .cmp-label[data-verdict="fail"] { background: var(--fail); } .cmp-label[data-verdict="pass"] { background: var(--pass); }
   .truth-toggle { display: inline-flex; align-items: center; gap: 8px; }
-  .truth-toggle .swatch { width: 18px; height: 0; border-top: 3px solid #00E5FF; display: inline-block; }
+  .truth-toggle .swatch { width: 18px; height: 0; border-top: 2px solid #fff; display: inline-block; }
   .dropzone {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #C9D3D9;
     border: 2px dashed #4A5B66; border-radius: var(--radius-s); padding: 24px; cursor: pointer;
@@ -596,12 +596,6 @@
   <section aria-labelledby="etGoTitle">
     <h2 id="etGoTitle">Les jalons GO/NO-GO du sujet</h2>
     <div class="panel"><div class="table-scroll" id="etGo"><p class="pending">Chargement…</p></div></div>
-  </section>
-
-  <section aria-labelledby="etHypTitle">
-    <h2 id="etHypTitle">Nos hypothèses, écrites avant les calculs</h2>
-    <p class="hint">Une hypothèse réfutée reste affichée telle quelle.</p>
-    <div class="panel"><div class="table-scroll" id="etHyp"><p class="pending">Chargement…</p></div></div>
   </section>
 
   <section aria-labelledby="etCatTitle">
@@ -1296,14 +1290,6 @@
         { cells: ["GO/NO‑GO 3", "Reproduction par une équipe paire", `<span class="verdict-chip">Pas fait</span> Guide prêt : docs/REPRODUIRE.md`] },
       ]) + src("results/protocol/summary/reproduction_patchcore.csv, study_summary.json"));
     } catch { missing("etGo", "Fichier de reproduction indisponible."); }
-    // 3. hypothèses
-    try {
-      const hyp = await api("/study/hypotheses");
-      const kind = (v) => /^réfutée$/i.test(v) ? "ko" : /^confirmée$/i.test(v) ? "ok" : "mid";
-      fill("etHyp", hyp.length ? table(["", "Prédiction", "Verdict"], hyp.map((h) => ({ cells: [h.id,
-        `${esc(h.prediction)}<small>${esc(h.evidence)}</small>`, `<span class="verdict-chip" data-v="${kind(h.verdict)}">${esc(h.verdict)}</span>`] }))) + src("docs/HYPOTHESES.md")
-        : `<p class="pending">Verdicts pas encore écrits.</p>`);
-    } catch { missing("etHyp", "Hypothèses indisponibles."); }
     // 4. par catégorie, 5. par lumière
     const three = ["Vanilla", "B3", sel];
     try {

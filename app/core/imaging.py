@@ -49,17 +49,17 @@ def heatmap_overlay(rgb: np.ndarray, anomaly_map: np.ndarray, threshold: float =
 
 
 def contour_png(mask: np.ndarray) -> bytes:
-    """PNG transparent de même taille que le masque, avec seulement le contour du vrai défaut :
-    un trait cyan bordé de sombre, lisible sur la photo comme sur la carte de chaleur."""
-    m = (np.asarray(mask) > 127).astype(np.uint8)
+    """PNG transparent de même taille que le masque, avec seulement le bord du vrai défaut :
+    un trait blanc fin qui épouse exactement la forme du masque MVTec."""
+    m = ((np.asarray(mask) > 127) * 255).astype(np.uint8)
     h, w = m.shape[:2]
-    contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    r = max(1, round(max(h, w) / 300))                      # environ 2 px une fois affiché
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    edge = cv2.subtract(cv2.dilate(m, k), cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))))
     out = np.zeros((h, w, 4), np.uint8)
-    t = max(2, round(max(h, w) / 170))
-    cv2.drawContours(out, contours, -1, (20, 20, 20, 230), t + max(2, t // 2) * 2, cv2.LINE_AA)
-    cv2.drawContours(out, contours, -1, (255, 229, 0, 255), t, cv2.LINE_AA)       # BGRA : cyan
+    out[..., :3] = 255
+    out[..., 3] = edge
     ok, buf = cv2.imencode(".png", out)
     if not ok:
         raise ValueError("Encodage PNG impossible")
     return buf.tobytes()
-
