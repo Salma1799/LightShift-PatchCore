@@ -312,3 +312,14 @@ def test_study_files_are_served_from_an_allowlist_only(client, tmp_path, monkeyp
     for bad in ["../../app/config.py", "summary%2Fsummary_costs.csv", "REPORT"]:  # hors de la liste
         assert client.get(f"/study/file/{bad}").status_code == 404
 
+
+
+def test_study_tab_files_for_paired_tests_and_qr6_are_allowlisted(client, tmp_path, monkeypatch):
+    prot = tmp_path / "protocol"
+    (prot / "summary").mkdir(parents=True)
+    for f in ["paired_tests.csv", "recall_by_defect.csv"]:
+        (prot / "summary" / f).write_text("a,b\n1,2\n", encoding="utf-8")
+    monkeypatch.setattr("app.config.PROTOCOL_DIR", prot)
+    assert client.get("/study/file/paired_tests").status_code == 200
+    assert client.get("/study/file/recall_by_defect").status_code == 200
+    assert client.get("/study/file/nope").status_code == 404

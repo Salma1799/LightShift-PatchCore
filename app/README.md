@@ -74,6 +74,7 @@ modèles** (une fois les artefacts et MVTec AD en place) : des photos du test pa
 ```bash
 python -m src.protocol.verify_app --data-root data/raw/mvtec_anomaly_detection
 # → results/protocol/verification_app/VERIFICATION_APP.md (144 analyses : 3 catégories × 6 photos × 4 lumières × 2 méthodes)
+python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection   # latence sur processeur (QR5)
 ```
 
 ## Le modèle de démonstration (`MODEL_BACKEND=mock`, par défaut)

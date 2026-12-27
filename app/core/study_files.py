@@ -21,6 +21,10 @@ FILES = {
     "fig_recall_vs_fpr": ("protocol", "summary/fig_recall_vs_fpr.png"),
     "fig_f1_by_shift": ("protocol", "summary/fig_f1_by_shift.png"),
     "fig_qr4": ("protocol", "summary/fig_qr4_calibration_size.png"),
+    "paired_tests": ("protocol", "summary/paired_tests.csv"),
+    "recall_by_defect": ("protocol", "summary/recall_by_defect.csv"),
+    "qr6_by_shift": ("results", "protocol_qr6/summary/summary_by_shift.csv"),
+    "qr6_clean": ("results", "protocol_qr6/summary/summary_clean.csv"),
     "ad2_bootstrap": ("results", "mvtec_ad2/bootstrap.csv"),
     "ad2_metrics": ("results", "mvtec_ad2/metrics.csv"),
 }
