@@ -198,3 +198,7 @@ comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation) ni
 - Li et al., *Revisiting Batch Normalization for Practical Domain Adaptation* (AdaBN), 2016.
 - Sun & Saenko, *Deep CORAL*, ECCV 2016.
 - Heckler-Kram et al., *The MVTec AD 2 Dataset*, IJCV 2026.
+
+## Rapport
+
+Le rapport final (PDF et sources LaTeX) est dans [`docs/rapport/`](docs/rapport/).
