@@ -49,6 +49,14 @@ entre graines et toutes les analyses : [`results/protocol/summary/REPORT.md`](re
 
 ![Rappel contre fausses alertes, toutes les méthodes](results/protocol/summary/fig_recall_vs_fpr.png)
 
+**Jalons GO/NO-GO du sujet**
+
+| Jalon | Critère du sujet | Verdict |
+|---|---|---|
+| GO/NO-GO 1 | PatchCore reproduit sur 3 catégories à ± 1 point des valeurs publiées | **GO** : carpet +0,1, metal_nut −0,3, transistor −0,2 point ; screw −3,9 (banque réduite à 60 % des images) — [`REPRODUCTION_PATCHCORE.md`](results/protocol/summary/REPRODUCTION_PATCHCORE.md) |
+| GO/NO-GO 2 | Au moins une brique améliore la métrique cible | **GO** : B2-Instance Norm + B3, ΔF1 = +0,056 face à Vanilla et +0,026 face à B3 seul, intervalles au-dessus de 0 |
+| GO/NO-GO 3 | Reproduction par une équipe paire | **Pas fait** : le guide est prêt ([`docs/REPRODUIRE.md`](docs/REPRODUIRE.md)) |
+
 Ce qu'il faut retenir :
 
 - **Le problème est surtout la limite (QR2).** L'AUROC de Vanilla ne baisse que de 0,003 à 0,029 selon la

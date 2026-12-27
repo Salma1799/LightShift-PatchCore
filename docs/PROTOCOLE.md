@@ -122,6 +122,7 @@ python -m src.protocol.run_protocol --artifacts          # --quick : graine 42, 
 python -m src.protocol.analyze_protocol                  # → results/protocol/summary/REPORT.md
 python -m src.protocol.ablations                         # → results/protocol/ablations/ABLATIONS.md
 python -m src.protocol.ablations_summary                 # → résumé sur toutes les catégories (ABLATIONS_TOUTES_CATEGORIES.md)
+python -m src.protocol.reproduction                      # → GO/NO-GO 1 : Vanilla d'origine contre les valeurs publiées
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,
