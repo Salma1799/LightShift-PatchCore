@@ -23,7 +23,7 @@ from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, Drift
                              HealthResponse, PredictResponse)
 from app.core.conformal import conformal_threshold, is_anomaly, min_calibration_size
 from app.core.imaging import InvalidImageError, contour_png, decode_image, encode_png_base64, heatmap_overlay
-from app.core import mvtec
+from app.core import mvtec, study_files
 from app.core.lighting import apply_lighting_shift
 from app.core.thresholds import ThresholdStore
 from app.models.examples import draw_part
@@ -359,6 +359,20 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
                                      "notebooks/protocole_kaggle.ipynb puis placez results/protocol/ dans le dépôt.")
         import json
         return json.loads(path.read_text(encoding="utf-8"))
+
+    @api.get("/study/file/{name}", responses={200: {"content": {"text/csv": {}, "image/png": {}}}, 404: {"model": ErrorResponse}})
+    def study_file(name: str):
+        """Un fichier de résultats de la liste app/core/study_files.py (CSV ou figure PNG)."""
+        path = study_files.path_of(name)
+        if path is None:
+            raise HTTPException(404, f"Fichier de résultats « {name} » indisponible.")
+        media = "image/png" if path.suffix == ".png" else "text/csv; charset=utf-8"
+        return FileResponse(path, media_type=media)
+
+    @api.get("/study/hypotheses")
+    def study_hypotheses():
+        """Hypothèses écrites avant les calculs (docs/HYPOTHESES.md) et leur verdict."""
+        return study_files.hypotheses()
 
     @api.get("/metrics")
     def get_metrics():

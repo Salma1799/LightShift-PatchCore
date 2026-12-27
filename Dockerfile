@@ -18,6 +18,7 @@ RUN if [ "$INSTALL_PROTOCOL" = "true" ]; then pip install --no-cache-dir -r requ
 
 COPY src ./src
 COPY app ./app
+COPY docs/HYPOTHESES.md ./docs/HYPOTHESES.md
 
 ENV PYTHONPATH=/code \
     MODEL_BACKEND=mock \
