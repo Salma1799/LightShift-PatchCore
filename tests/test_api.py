@@ -280,3 +280,19 @@ def test_study_endpoint_without_results(client, monkeypatch, tmp_path):
     monkeypatch.setattr("app.config.PROTOCOL_DIR", tmp_path / "absent")
     r = client.get("/study")
     assert r.status_code == 404 and "notebook" in r.json()["detail"]
+
+
+def test_preview_gives_one_thumbnail_per_lighting(client):
+    import base64
+    import cv2
+    import numpy as np
+    img = np.full((300, 300, 3), 160, np.uint8)
+    ok, png = cv2.imencode(".png", img)
+    r = client.post("/preview", files={"image": ("p.png", png.tobytes(), "image/png")}, data={"severity": "3", "size": "96"})
+    assert r.status_code == 200
+    prev = r.json()["previews"]
+    assert set(prev) == {"normal", "brightness", "contrast", "gamma", "color_temperature", "shading"}
+    thumbs = {k: cv2.imdecode(np.frombuffer(base64.b64decode(v), np.uint8), cv2.IMREAD_COLOR) for k, v in prev.items()}
+    assert all(t.shape == (96, 96, 3) for t in thumbs.values())
+    assert thumbs["brightness"].mean() < thumbs["normal"].mean()          # « plus sombre » est bien plus sombre
+    assert client.post("/preview", files={"image": ("p.png", png.tobytes(), "image/png")}, data={"severity": "9"}).status_code == 422

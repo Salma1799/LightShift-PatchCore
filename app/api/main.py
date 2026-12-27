@@ -242,6 +242,22 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             model_backend=model.name, model_version=model.version,
         )
 
+    @api.post("/preview", responses=ERRORS)
+    async def preview(
+        image: UploadFile = File(..., description="Image PNG ou JPG"),
+        severity: int = Form(2, description="Niveau du changement d'éclairage : 1, 2 ou 3"),
+        size: int = Form(144, description="Côté des vignettes, en pixels"),
+    ):
+        """Vignettes de la pièce sous chaque éclairage (sans modèle, instantané). Même transformation que
+        les expériences : image ramenée à 256 × 256, puis changement d'éclairage, puis réduction."""
+        if severity not in config.SEVERITIES:
+            raise HTTPException(422, f"Sévérité invalide {severity}. Valeurs : {config.SEVERITIES}")
+        size = max(48, min(int(size), 256))
+        rgb = cv2.resize(await read_image(image), (256, 256), interpolation=cv2.INTER_AREA)
+        thumb = lambda x: encode_png_base64(cv2.resize(x, (size, size), interpolation=cv2.INTER_AREA))
+        return {"severity": severity, "previews": {"normal": thumb(rgb),
+                **{s: thumb(apply_lighting_shift(rgb, s, severity)) for s in config.SHIFTS}}}
+
     @api.post("/calibrate", response_model=CalibrateResponse, responses=ERRORS)
     async def calibrate(
         images: list[UploadFile] = File(..., description="Images NORMALES du nouvel éclairage"),

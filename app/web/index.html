@@ -102,6 +102,20 @@
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .stage .overlay { opacity: 0; transition: opacity .15s linear; }
   .stage .truth, .duo-truth { pointer-events: none; }
+  /* comparaison avant / après : modèle d'origine à gauche, LightShift à droite du trait */
+  .compare { position: absolute; inset: 0; --cut: 50%; touch-action: none; cursor: ew-resize; }
+  .compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .compare #cmpB { clip-path: inset(0 0 0 var(--cut)); }
+  .cmp-handle { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -1px; background: #fff;
+    box-shadow: 0 0 0 1px rgba(29, 42, 51, .45); outline: none; }
+  .cmp-handle::after { content: "↔"; position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--ink); font-size: 1.1rem; font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+  .cmp-handle:focus-visible::after { box-shadow: 0 0 0 3px var(--lamp), 0 2px 8px rgba(0, 0, 0, .35); }
+  .cmp-label { position: absolute; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700;
+    color: #fff; background: rgba(29, 42, 51, .88); pointer-events: none; }
+  .cmp-label.a { left: 10px; } .cmp-label.b { right: 10px; }
+  .cmp-label[data-verdict="fail"] { background: var(--fail); } .cmp-label[data-verdict="pass"] { background: var(--pass); }
   .truth-toggle { display: inline-flex; align-items: center; gap: 8px; }
   .truth-toggle .swatch { width: 18px; height: 0; border-top: 3px solid #00E5FF; display: inline-block; }
   .dropzone {
@@ -143,6 +157,7 @@
     padding: 10px 12px; border-radius: var(--radius-s); border: 1.5px solid var(--line); background: var(--panel); cursor: pointer;
   }
   .light .swatch { width: 100%; height: 22px; border-radius: 4px; border: 1px solid rgba(0,0,0,.08); }
+  .light .thumb { width: 100%; height: 84px; object-fit: contain; border-radius: 4px; display: block; background: #26353F; }
   .light span { font-size: .9rem; line-height: 1.25; }
   .light[aria-pressed="true"] { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp) inset; background: #FFF9EC; }
   .severity { display: flex; align-items: center; gap: 10px; font-size: .92rem; color: var(--ink-soft); }
@@ -323,6 +338,12 @@
         <div class="stage" id="stage" data-busy="false">
           <img id="photo" alt="" hidden>
           <img id="overlay" class="overlay" alt="Zones suspectes en couleur" hidden>
+          <div class="compare" id="compare" hidden>
+            <img id="cmpA" alt=""><img id="cmpB" alt="">
+            <span class="cmp-label a" id="cmpLabelA"></span><span class="cmp-label b" id="cmpLabelB"></span>
+            <div class="cmp-handle" id="cmpHandle" role="slider" tabindex="0" aria-label="Partage entre le modèle d'origine (à gauche) et LightShift (à droite)"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+          </div>
           <img id="truth" class="truth" alt="Contour du vrai défaut" hidden>
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choisir une photo de pièce">
             <div>
@@ -338,12 +359,13 @@
         </div>
         <input type="file" id="fileInput" accept="image/png,image/jpeg" class="visually-hidden">
         <div class="booth-controls" id="boothControls" hidden>
-          <label>Zones suspectes
+          <label id="overlayLabel">Zones suspectes
             <input type="range" id="overlayRange" min="0" max="100" value="55" aria-label="Afficher les zones suspectes">
           </label>
           <label class="truth-toggle" id="truthToggle" hidden title="Tracé à partir du masque fourni par MVTec AD">
             <input type="checkbox" id="truthCheck" checked> <span class="swatch" aria-hidden="true"></span> Vrai défaut
           </label>
+          <button class="link-btn" type="button" id="compareBtn" aria-pressed="false">Comparer origine et LightShift</button>
           <button class="link-btn" type="button" id="changePart">Choisir une photo sur mon PC</button>
           <button class="link-btn" type="button" data-example="good">Pièce saine</button>
           <button class="link-btn" type="button" data-example="bad">Pièce abîmée</button>
@@ -546,6 +568,7 @@
     category: "metal_nut", method: "baseline", shift: null, severity: 2, alpha: 0.1,
     source: "generated", image: null,   // { blob, name, kind: "good"|"bad"|"upload", url }
     backend: null, history: [], requestId: 0, calibratedFor: null, driftFor: null, examplesSource: {}, calibPool: {}, truthUrl: null,
+    previews: null, previewKey: null, compare: false, lastResults: null, cut: 50,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -607,7 +630,9 @@
     LIGHTS.forEach((l) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "light";
       b.setAttribute("aria-pressed", String(l.id === state.shift));
-      b.innerHTML = `<div class="swatch" style="background:${l.swatch}"></div><span>${l.label}</span>`;
+      const thumb = state.previews && state.previews[l.id || "normal"];
+      b.innerHTML = (thumb ? `<img class="thumb" src="data:image/png;base64,${thumb}" alt="">`
+                           : `<div class="swatch" style="background:${l.swatch}"></div>`) + `<span>${l.label}</span>`;
       b.onclick = () => { state.shift = l.id; renderLights(); analyse(); };
       wrap.appendChild(b);
     });
@@ -632,6 +657,7 @@
   async function setImage(blob, name, kind) {
     state.image = { blob, name, kind, url: URL.createObjectURL(blob) };
     const meta = blob.meta || {};
+    state.lastResults = null; state.previews = null; renderCompare(); loadPreviews();
     state.truthUrl = kind === "bad" && meta.source === "mvtec" && meta.name
       ? `/examples/${state.category}/contour?name=${encodeURIComponent(meta.name)}` : null;
     applyTruth();
@@ -679,6 +705,7 @@
     if (main.status === "fulfilled") { showBanner(""); renderResult(main.value); }
     else renderError(main.reason.message);
     renderDuo(byMethod);
+    state.lastResults = byMethod; renderCompare();
     applyTruth();
     refreshLatency();
     $("driftBtn").disabled = false;
@@ -879,6 +906,50 @@
     $("gauge").hidden = true; $("advice").classList.remove("show");
   }
 
+  // ------------------------------------------------------------------ vignettes : la pièce sous chaque lumière
+  async function loadPreviews() {
+    if (!state.image) return;
+    const key = `${state.image.url}|${state.severity}`;
+    if (state.previewKey === key) return;
+    state.previewKey = key;
+    const fd = new FormData();
+    fd.append("image", state.image.blob, state.image.name); fd.append("severity", String(state.severity));
+    try {
+      const r = await api("/preview", { method: "POST", body: fd });
+      if (state.previewKey === key) { state.previews = r.previews; renderLights(); }
+    } catch { /* les dégradés restent affichés */ }
+  }
+
+  // ------------------------------------------------------------------ comparaison avant / après
+  function setCut(p) {
+    state.cut = Math.max(0, Math.min(100, p));
+    $("compare").style.setProperty("--cut", `${state.cut}%`);
+    const h = $("cmpHandle"), v = Math.round(state.cut);
+    h.setAttribute("aria-valuenow", String(v));
+    h.setAttribute("aria-valuetext", `${v} % modèle d'origine, ${100 - v} % LightShift`);
+  }
+
+  function renderCompare() {
+    $("compareBtn").setAttribute("aria-pressed", String(state.compare));
+    $("compareBtn").textContent = state.compare ? "Revenir à une seule méthode" : "Comparer origine et LightShift";
+    const on = state.compare && !!state.lastResults;
+    $("compare").hidden = !on;
+    $("overlayLabel").hidden = on;      // les deux cartes sont déjà superposées à la photo
+    if (!on) return;
+    [["baseline", "cmpA", "cmpLabelA", "Modèle d'origine"], ["lightshift", "cmpB", "cmpLabelB", "LightShift"]].forEach(([m, imgId, labId, name]) => {
+      const res = state.lastResults[m], img = $(imgId), lab = $(labId);
+      if (res && res.status === "fulfilled") {
+        const fail = res.value.decision === "anomaly";
+        img.src = `data:image/png;base64,${res.value.anomaly_map}`;
+        img.alt = `${name} : ${fail ? "défaut détecté" : "conforme"}, zones suspectes en rouge`;
+        lab.textContent = `${name} : ${fail ? "défaut" : "conforme"}`; lab.dataset.verdict = fail ? "fail" : "pass";
+      } else {
+        img.removeAttribute("src"); img.alt = `${name} indisponible`;
+        lab.textContent = `${name} : indisponible`; lab.dataset.verdict = "";
+      }
+    });
+  }
+
   // Contour du vrai défaut (masque MVTec), sur la cabine et sur les trois cartes de résultat
   function applyTruth() {
     const url = state.truthUrl, on = !!url && $("truthCheck").checked;
@@ -974,7 +1045,20 @@
   $("overlayRange").addEventListener("input", updateOverlay);
   $("truthCheck").addEventListener("change", applyTruth);
 
-  bindPressedGroup("severity", "sev", (v) => { state.severity = Number(v); renderLights(); analyse(); });
+  bindPressedGroup("severity", "sev", (v) => { state.severity = Number(v); renderLights(); loadPreviews(); analyse(); });
+  $("compareBtn").addEventListener("click", () => { state.compare = !state.compare; renderCompare(); });
+  (() => {   // curseur : souris, doigt ou clavier
+    const box = $("compare"), h = $("cmpHandle");
+    const at = (e) => { const r = box.getBoundingClientRect(); setCut(((e.clientX - r.left) / r.width) * 100); };
+    box.addEventListener("pointerdown", (e) => { box.setPointerCapture(e.pointerId); at(e); h.focus({ preventScroll: true }); });
+    box.addEventListener("pointermove", (e) => { if (box.hasPointerCapture(e.pointerId)) at(e); });
+    h.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20 }[e.key];
+      if (step !== undefined) { setCut(state.cut + step); e.preventDefault(); }
+      else if (e.key === "Home" || e.key === "End") { setCut(e.key === "Home" ? 0 : 100); e.preventDefault(); }
+    });
+    setCut(50);
+  })();
   bindPressedGroup("methods", "method", (v) => { state.method = v; analyse(); });
   bindPressedGroup("alphas", "alpha", (v) => { state.alpha = Number(v); updateRecalHint(); });
   bindPressedGroup("recalSource", "source", (v) => { state.source = v; if (v === "upload") $("recalFiles").click(); updateRecalHint(); });
