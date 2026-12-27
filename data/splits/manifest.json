@@ -1,0 +1,165 @@
+{
+  "seeds": {
+    "42": {
+      "metal_nut": {
+        "fingerprint": "e9311d00e42d25077da780423d7b3afe8bbd8950748d5e0e0681e441d0850736",
+        "counts": {
+          "adapt_good": 44,
+          "bank_good": 132,
+          "calibration_good": 44,
+          "test_defect": 64,
+          "test_good": 15,
+          "validation_defect": 29,
+          "validation_good": 7
+        }
+      },
+      "screw": {
+        "fingerprint": "e53f1612d2ccbed23b00065fd8a02c118705f21e6e3bf04d92ac1bf663aae26c",
+        "counts": {
+          "adapt_good": 64,
+          "bank_good": 192,
+          "calibration_good": 64,
+          "test_defect": 83,
+          "test_good": 29,
+          "validation_defect": 36,
+          "validation_good": 12
+        }
+      },
+      "transistor": {
+        "fingerprint": "40c6d3bb4b1f9fbfe5bbc6ba8f99669fd3dceda8e0c254d011f31a89108b5cd0",
+        "counts": {
+          "adapt_good": 43,
+          "bank_good": 128,
+          "calibration_good": 42,
+          "test_defect": 28,
+          "test_good": 42,
+          "validation_defect": 12,
+          "validation_good": 18
+        }
+      },
+      "carpet": {
+        "fingerprint": "e34bf3cfdf582975b98e5f3fa79f094471d4fa5680dd476376bec8a9bc7deed2",
+        "counts": {
+          "adapt_good": 56,
+          "bank_good": 168,
+          "calibration_good": 56,
+          "test_defect": 62,
+          "test_good": 20,
+          "validation_defect": 27,
+          "validation_good": 8
+        }
+      }
+    },
+    "123": {
+      "metal_nut": {
+        "fingerprint": "2e661541bf30085c07cc9a25d50a8b4b825b88263145e4f11495de4d542d6bf8",
+        "counts": {
+          "adapt_good": 44,
+          "bank_good": 132,
+          "calibration_good": 44,
+          "test_defect": 64,
+          "test_good": 15,
+          "validation_defect": 29,
+          "validation_good": 7
+        }
+      },
+      "screw": {
+        "fingerprint": "ed50c420224d6a8b06ccbbfe49c2bf80c2533c903b98c08d1635d3e6004b42b4",
+        "counts": {
+          "adapt_good": 64,
+          "bank_good": 192,
+          "calibration_good": 64,
+          "test_defect": 83,
+          "test_good": 29,
+          "validation_defect": 36,
+          "validation_good": 12
+        }
+      },
+      "transistor": {
+        "fingerprint": "e05fdd8a8d5d6f13190dffb092bf4a40c24b427e59a7c7481f8452665b666ebc",
+        "counts": {
+          "adapt_good": 43,
+          "bank_good": 128,
+          "calibration_good": 42,
+          "test_defect": 28,
+          "test_good": 42,
+          "validation_defect": 12,
+          "validation_good": 18
+        }
+      },
+      "carpet": {
+        "fingerprint": "b35061de2688252f018f4c0e9a0d277d0a41696aa41b017a133788f882d57665",
+        "counts": {
+          "adapt_good": 56,
+          "bank_good": 168,
+          "calibration_good": 56,
+          "test_defect": 62,
+          "test_good": 20,
+          "validation_defect": 27,
+          "validation_good": 8
+        }
+      }
+    },
+    "456": {
+      "metal_nut": {
+        "fingerprint": "7cdae7deb3b7c3cb3915fb5bd1c638b87a966c258d11d429dea942b24443f503",
+        "counts": {
+          "adapt_good": 44,
+          "bank_good": 132,
+          "calibration_good": 44,
+          "test_defect": 64,
+          "test_good": 15,
+          "validation_defect": 29,
+          "validation_good": 7
+        }
+      },
+      "screw": {
+        "fingerprint": "c46f01eba13298fafb2c13f745a987b2aa1ad822ae041b63431138973ca16342",
+        "counts": {
+          "adapt_good": 64,
+          "bank_good": 192,
+          "calibration_good": 64,
+          "test_defect": 83,
+          "test_good": 29,
+          "validation_defect": 36,
+          "validation_good": 12
+        }
+      },
+      "transistor": {
+        "fingerprint": "1ab3d5f6a08f794543265e48b4fd461792f0ec8de212ff2fe5d470865aa44b1a",
+        "counts": {
+          "adapt_good": 43,
+          "bank_good": 128,
+          "calibration_good": 42,
+          "test_defect": 28,
+          "test_good": 42,
+          "validation_defect": 12,
+          "validation_good": 18
+        }
+      },
+      "carpet": {
+        "fingerprint": "65a0b04102b1827647625cf180569de8411965df8be7c50d64107a2251e7cf77",
+        "counts": {
+          "adapt_good": 56,
+          "bank_good": 168,
+          "calibration_good": 56,
+          "test_defect": 62,
+          "test_good": 20,
+          "validation_defect": 27,
+          "validation_good": 8
+        }
+      }
+    }
+  },
+  "ratios": {
+    "train_good": {
+      "bank": 0.6,
+      "adapt": 0.2,
+      "calibration": 0.2
+    },
+    "test": {
+      "validation": 0.3,
+      "test": 0.7
+    }
+  }
+}

@@ -25,25 +25,52 @@ le projet de la chaîne d'usine jusqu'aux métriques.
 | Partie | État |
 |---|---|
 | Baseline exploratoire (anomalib, 45 configurations) | Fait — [`docs/BASELINE.md`](docs/BASELINE.md). Ses F1 ne sont pas indépendants : la validation anomalib utilisait le test |
-| Protocole commun (partitions figées, mêmes images pour toutes les méthodes) | Code et tests prêts — [`docs/PROTOCOLE.md`](docs/PROTOCOLE.md) |
+| Protocole commun (partitions figées, mêmes images pour toutes les méthodes) | Fait — [`docs/PROTOCOLE.md`](docs/PROTOCOLE.md) |
 | Hypothèses écrites **avant** les expériences | [`docs/HYPOTHESES.md`](docs/HYPOTHESES.md) |
-| Réévaluation Vanilla, B3, B1, B2 et leurs combinaisons sur MVTec AD (3 graines, 4 catégories) + ablations du sujet | **À lancer sur GPU** : [`notebooks/protocole_colab.ipynb`](notebooks/protocole_colab.ipynb) ou [`notebooks/protocole_kaggle.ipynb`](notebooks/protocole_kaggle.ipynb) — guide : [`docs/REPRODUIRE.md`](docs/REPRODUIRE.md) |
+| Réévaluation Vanilla, B3, B1, B2 et leurs combinaisons sur MVTec AD (3 graines, 4 catégories) + ablations du sujet | **Fait** sur Kaggle (GPU Tesla T4, commit `d3cd892`) — résultats : [`results/protocol/summary/REPORT.md`](results/protocol/summary/REPORT.md) ; guide : [`docs/REPRODUIRE.md`](docs/REPRODUIRE.md) |
 | Application (API + interface) branchée sur les modèles de l'étude | Prête — [`app/README.md`](app/README.md) |
 | Réponses aux retours de l'évaluation | [`docs/REPONSES_EVALUATION.md`](docs/REPONSES_EVALUATION.md) |
 
 ## Résultats
 
-Les résultats du protocole commun seront écrits ici à partir de
-`results/protocol/summary/REPORT.md` après l'exécution du notebook. Ils comprendront, sur le
-test et sous éclairage modifié : rappel **et** taux de fausses alertes (FPR), F1, AUROC, AP,
-AU-PRO, avec moyenne ± écart-type sur 3 graines et intervalles bootstrap appariés à 95 %, la
-méthode retenue sur la validation, l'écart avec B3 et avec Vanilla, la comparaison à rappel égal,
-les échecs sous ombrage par type de défaut et par intensité, l'effet du nombre d'images de
-calibration (QR4), la corrélation entre dérive des statistiques du réseau et baisse de
-performance (QR1), classement contre calibration (QR2), la limite de B3 quand l'éclairage
-continue de dériver, la liste des **résultats défavorables**, les coûts (latence p50/p95, mémoire,
-temps de calibration) et les ablations (couches, coreset avec/sans B1, nombre d'images pour B2,
-familles d'augmentation de B1, B1 sur un éclairage jamais vu).
+Test, 15 éclairages modifiés, **3 graines (42, 123, 456)**, 4 catégories, α = 0,10. Intervalles
+bootstrap appariés à 95 %. Méthode retenue **sur la validation** avant de lire le test :
+**B2-Instance Norm + B3** (appelée LightShift dans l'application). Tableau complet, moyennes ± écart-type
+entre graines et toutes les analyses : [`results/protocol/summary/REPORT.md`](results/protocol/summary/REPORT.md).
+
+| Méthode | Rappel | Fausses alertes (FPR) | F1 | ΔF1 vs Vanilla |
+|---|---|---|---|---|
+| Vanilla | 0,989 [0,987 ; 0,991] | 0,562 [0,552 ; 0,573] | 0,881 [0,878 ; 0,883] | – |
+| B3 | 0,927 [0,923 ; 0,931] | 0,226 [0,215 ; 0,238] | 0,910 [0,906 ; 0,913] | +0,029 [0,025 ; 0,032] |
+| **B2-Instance Norm + B3** | 0,931 [0,926 ; 0,935] | **0,093** [0,084 ; 0,102] | **0,936** [0,932 ; 0,940] | +0,056 [0,051 ; 0,059] |
+| B2-CORAL + B3 | 0,931 [0,927 ; 0,935] | 0,210 [0,199 ; 0,222] | 0,917 [0,914 ; 0,921] | +0,037 [0,033 ; 0,040] |
+| B1 + B3 | 0,926 [0,922 ; 0,930] | 0,223 [0,212 ; 0,235] | 0,907 [0,903 ; 0,911] | +0,026 [0,022 ; 0,029] |
+| B2-AdaBN + B3 | 0,844 [0,839 ; 0,850] | 0,236 [0,227 ; 0,245] | 0,851 [0,846 ; 0,856] | −0,029 [−0,035 ; −0,025] |
+
+![Rappel contre fausses alertes, toutes les méthodes](results/protocol/summary/fig_recall_vs_fpr.png)
+
+Ce qu'il faut retenir :
+
+- **Le problème est surtout la limite (QR2).** L'AUROC de Vanilla ne baisse que de 0,003 à 0,029 selon la
+  famille d'éclairage (0,980 → 0,959 en moyenne), mais sa limite d'origine donne 56 % de fausses alertes
+  (20 % sous la lumière d'origine).
+- **B3 aide mais ne tient pas α** (22,6 % de FPR) ; la méthode retenue descend à **9,3 %**, pour un rappel de
+  93,1 % (−5,8 points face à Vanilla). Son gain sur B3 seul est établi : ΔF1 = +0,026 [0,022 ; 0,030].
+- **QR1** : la dérive des statistiques de canal est corrélée à la baisse (ρ = 0,53 pour le F1, 0,41 pour l'AUROC).
+- **Localisation** : AU-PRO de Vanilla 0,946 → 0,920 sous éclairage modifié ; CORAL et B1 + CORAL gardent 0,943 à 0,945.
+- **QR4** : 5 images de calibration donnent une limite infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50
+  pour B3 seul, 0,21 pour la méthode retenue.
+- **Limite de B3** : calibrée sous l'intensité 1 puis utilisée sous l'intensité 3, B3 atteint 0,87 de FPR (0,23 si
+  on recalibre) : il faut recalibrer à chaque changement de lumière.
+- **Résultats défavorables** : AdaBN dégrade les résultats ; Flat-field n'aide pas et coûte +24 % de latence ;
+  la méthode retenue manque plus de défauts que B3 sur `transistor` (gamma) ; les rayures de `screw` restent
+  mal détectées sous ombrage.
+- **B1** à mémoire égale : +0,008 d'AUROC sur le test ; sans la famille testée dans ses augmentations, son
+  gain sur la validation diminue (+0,023 → +0,013) mais reste positif.
+- **Coûts** : environ 38 ms par image (p95 40 ms) pour toutes les variantes sauf Flat-field ; B1 coûte
+  ×3 à la construction (184 s contre 62 s), rien à l'inférence.
+- **Hypothèses écrites avant** ([`docs/HYPOTHESES.md`](docs/HYPOTHESES.md)) : une partie est confirmée, d'autres sont
+  réfutées (par exemple B3 seul ne tient pas α, et 20 images de calibration ne suffisent pas à le stabiliser) ; elles sont gardées telles quelles.
 
 Référence historique (baseline anomalib, seuils non indépendants) : AUROC image moyenne
 0,951 sous ombrage et 0,951 sous température de couleur, contre 0,983 sous variation de

@@ -1,0 +1,15 @@
+{
+  "seed": 42,
+  "severity": 3,
+  "categories": [
+    "carpet"
+  ],
+  "ablations": [
+    "layers",
+    "coreset",
+    "n_b2",
+    "b1_families",
+    "b1_lofo"
+  ],
+  "duration_minutes": 68.9
+}
