@@ -80,10 +80,40 @@ def load_mask(path: Path | None, size: int) -> np.ndarray:
     return cv2.resize(m, (size, size), interpolation=cv2.INTER_NEAREST) > 127
 
 
+# QR6 : décalages NON photométriques (ne touchent pas la lumière), pour situer les limites des méthodes.
+BLUR_SIGMA = {1: 1.0, 2: 2.0, 3: 3.0}                 # flou gaussien, écart-type en pixels à 256 × 256
+PERSPECTIVE_SHIFT = {1: 0.04, 2: 0.08, 3: 0.12}       # bords hauts rapprochés de cette fraction de la largeur
+NON_PHOTOMETRIC = ("blur", "perspective")
+
+
+def _perspective_matrix(w: int, h: int, severity: int) -> np.ndarray:
+    d = PERSPECTIVE_SHIFT[int(severity)] * w
+    src = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
+    dst = np.float32([[d, 0], [w - 1 - d, 0], [w - 1, h - 1], [0, h - 1]])
+    return cv2.getPerspectiveTransform(src, dst)
+
+
+def apply_geometry_mask(mask: np.ndarray, shift: str | None, severity: int | None) -> np.ndarray:
+    """Masque de défaut déplacé comme l'image (perspective) ; inchangé pour la lumière et le flou."""
+    if shift != "perspective":
+        return mask
+    h, w = mask.shape[:2]
+    out = cv2.warpPerspective(mask.astype(np.uint8), _perspective_matrix(w, h, severity), (w, h),
+                              flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return out.astype(bool)
+
+
 def apply_shift_rgb(rgb: np.ndarray, shift: str | None, severity: int | None) -> np.ndarray:
-    """Applique un changement d'éclairage du membre 1 (qui travaille en BGR)."""
+    """Applique un changement d'éclairage du membre 1 (qui travaille en BGR), ou un décalage non photométrique
+    (flou, perspective) pour QR6."""
     if shift is None:
         return rgb
+    if shift == "blur":
+        return cv2.GaussianBlur(rgb, (0, 0), BLUR_SIGMA[int(severity)])
+    if shift == "perspective":
+        h, w = rgb.shape[:2]
+        return cv2.warpPerspective(rgb, _perspective_matrix(w, h, severity), (w, h), flags=cv2.INTER_LINEAR,
+                                   borderMode=cv2.BORDER_REFLECT_101)
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
     out = _apply_shift_bgr(bgr, shift, int(severity))
     return cv2.cvtColor(np.asarray(out, dtype=np.uint8), cv2.COLOR_BGR2RGB)

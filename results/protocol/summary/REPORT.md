@@ -78,6 +78,36 @@ Moyenne ± écart-type entre graines, avec le nombre moyen de défauts manqués 
 
 Un intervalle de différence qui contient 0 signifie que le gain n'est **pas établi**.
 
+## 3 bis. Tests appariés (Wilcoxon signé, correction de Holm)
+
+Mêmes blocs que plus haut (graine × catégorie × éclairage modifié, test) ; pour chaque paire, l'écart A − B bloc par bloc. « Part des blocs où A fait mieux » : pour le FPR, mieux veut dire plus bas, donc l'écart négatif. Les blocs partagent les mêmes images d'origine : ces p-valeurs complètent les intervalles bootstrap, elles ne les remplacent pas.
+
+| A | B | Mesure | Blocs | Écart moyen | Écart médian | Part des blocs où A fait mieux | p | p (Holm) |
+|---|---|---|---|---|---|---|---|---|
+| B2-Instance Norm+B3 | Vanilla | f1 | 180 | +0.056 | +0.040 | 0.73 | 7.0e-17 | 4.2e-16 |
+| B2-Instance Norm+B3 | B3 | f1 | 180 | +0.026 | +0.017 | 0.71 | 5.8e-13 | 2.9e-12 |
+| B3 | Vanilla | f1 | 180 | +0.029 | +0.008 | 0.56 | 9.9e-05 | 9.9e-05 |
+| B3 | Vanilla | fpr | 180 | -0.336 | -0.258 | 0.95 | 1.5e-22 | 1.2e-21 |
+| B2-Instance Norm+B3 | B3 | fpr | 180 | -0.133 | -0.067 | 0.86 | 2.5e-18 | 1.7e-17 |
+| B2-Instance Norm+B3 | B2-Instance Norm | f1 | 180 | +0.032 | +0.008 | 0.55 | 2.5e-07 | 7.6e-07 |
+| B2-Instance Norm | Vanilla | auroc | 180 | +0.015 | +0.003 | 0.68 | 1.4e-10 | 5.6e-10 |
+| B1 | Vanilla | auroc | 180 | +0.008 | +0.001 | 0.57 | 9.0e-07 | 1.8e-06 |
+
+## 3 ter. QR3 : quelle brique aide quoi ?
+
+Chaque brique **seule**, face à Vanilla, sur le test (éclairages modifiés, 3 graines). Classement : écart d'AUROC, qui ne dépend d'aucune limite. Calibration : écart de FPR avec la limite propre à la méthode, et distance à α. B3 ne touche pas aux scores : son écart d'AUROC est nul par construction.
+
+| Brique | Δ AUROC (classement) | Δ FPR (calibration) | FPR − α | Δ rappel | Patchs en banque | Construction (s) |
+|---|---|---|---|---|---|---|
+| B3 : limite conforme | +0.000 | -0.336 | +0.126 | -0.062 | 15872 | 62 |
+| B2 (b) : Instance Norm | +0.015 | -0.183 | +0.280 | +0.002 | 15872 | 61 |
+| B2 (a) : AdaBN | -0.019 | -0.182 | +0.281 | -0.066 | 15872 | 63 |
+| B2 (c) : CORAL | +0.009 | -0.261 | +0.201 | -0.012 | 15872 | 5 |
+| B2 : Flat-field (exploratoire) | +0.002 | -0.001 | +0.461 | -0.001 | 15872 | 61 |
+| B1 : banque invariante | +0.008 | -0.214 | +0.248 | -0.024 | 15872 | 184 |
+
+Construction de Vanilla : 62 s ; CORAL réutilise la banque de Vanilla, son temps ne compte que le calcul des moments. B1 garde le même nombre de patchs (budget égal) mais coûte plus à la construction. Hypothèses H3a à H3d et leur verdict : `docs/HYPOTHESES.md`.
+
 ## 4. Par type d'éclairage (test)
 
 | Méthode | Éclairage | Rappel | FPR | F1 | AUROC |
@@ -157,18 +187,26 @@ Par intensité de l'ombrage (toutes catégories) :
 
 Avec α = 0.1, un seuil fini exige n ≥ 9 ; en dessous, le seuil est infini et aucun défaut n'est signalé.
 
-| Méthode | n | FPR moyen | FPR (90ᵉ centile) | Rappel | F1 | Part de seuils finis | Tirages |
-|---|---|---|---|---|---|---|---|
-| B3 | 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 |
-| B3 | 10 | 0.205 | 0.483 | 0.900 | 0.895 | 1.000 | 9000 |
-| B3 | 20 | 0.227 | 0.500 | 0.920 | 0.905 | 1.000 | 9000 |
-| B3 | 30 | 0.230 | 0.500 | 0.924 | 0.907 | 1.000 | 9000 |
-| B3 | 40 | 0.231 | 0.500 | 0.927 | 0.909 | 1.000 | 9000 |
-| B2-Instance Norm+B3 | 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 |
-| B2-Instance Norm+B3 | 10 | 0.094 | 0.241 | 0.911 | 0.924 | 1.000 | 9000 |
-| B2-Instance Norm+B3 | 20 | 0.100 | 0.207 | 0.925 | 0.931 | 1.000 | 9000 |
-| B2-Instance Norm+B3 | 30 | 0.101 | 0.200 | 0.929 | 0.933 | 1.000 | 9000 |
-| B2-Instance Norm+B3 | 40 | 0.100 | 0.200 | 0.932 | 0.935 | 1.000 | 9000 |
+| Méthode | n | FPR moyen | FPR (90ᵉ centile) | Rappel | F1 | Part de seuils finis | Tirages | Catégories |
+|---|---|---|---|---|---|---|---|---|
+| B3 | 0 | 0.562 | 1.000 | 0.989 | 0.881 | 1.000 | 180 | 4 |
+| B3 | 1 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 | 4 |
+| B3 | 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 | 4 |
+| B3 | 10 | 0.207 | 0.500 | 0.900 | 0.895 | 1.000 | 9000 | 4 |
+| B3 | 20 | 0.227 | 0.500 | 0.920 | 0.905 | 1.000 | 9000 | 4 |
+| B3 | 30 | 0.230 | 0.500 | 0.924 | 0.907 | 1.000 | 9000 | 4 |
+| B3 | 40 | 0.231 | 0.500 | 0.927 | 0.908 | 1.000 | 9000 | 4 |
+| B3 | 50 | 0.346 | 0.550 | 0.875 | 0.874 | 1.000 | 4500 | 2 |
+| B2-Instance Norm+B3 | 0 | 0.380 | 1.000 | 0.991 | 0.904 | 1.000 | 180 | 4 |
+| B2-Instance Norm+B3 | 1 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 5 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 10 | 0.094 | 0.250 | 0.911 | 0.924 | 1.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 20 | 0.099 | 0.207 | 0.925 | 0.931 | 1.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 30 | 0.100 | 0.200 | 0.929 | 0.933 | 1.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 40 | 0.100 | 0.200 | 0.931 | 0.935 | 1.000 | 9000 | 4 |
+| B2-Instance Norm+B3 | 50 | 0.123 | 0.207 | 0.902 | 0.925 | 1.000 | 4500 | 2 |
+
+n = 0 : aucune image du nouvel éclairage, la limite d'origine est gardée. Les grandes valeurs de n ne sont possibles que pour les catégories qui ont assez d'images de calibration (colonne « Catégories »).
 
 ## 7. Localisation (AU-PRO à FPR pixel 30 %, test)
 
@@ -193,7 +231,7 @@ B3 ne modifie que le seuil image : sa localisation est celle de Vanilla.
 
 ## 8. Coûts (QR5)
 
-| Variante | Banque (Mo) | Patchs en banque | Construction (s) | Latence p50 (ms) | Latence p95 (ms) | Pic mémoire GPU (Mo) | Adaptation B2 (s) | Calibration B3 (s) |
+| Variante | Banque (Mo) | Patchs en banque | Construction (s) | Latence GPU p50 (ms) | Latence GPU p95 (ms) | Pic mémoire GPU (Mo) | Adaptation B2 (s) | Calibration B3 (s) |
 |---|---|---|---|---|---|---|---|---|
 | adabn | 93.0 | 15871.5 | 63.1 | 38.1 | 40.1 | 9220.5 | 0.8 | 2.0 |
 | b1 | 93.0 | 15871.5 | 184.1 | 38.1 | 39.9 | 9220.5 | 0.0 | 2.0 |
@@ -203,7 +241,7 @@ B3 ne modifie que le seuil image : sa localisation est celle de Vanilla.
 | instance_norm | 93.0 | 15871.5 | 60.7 | 38.7 | 40.5 | 9220.5 | 0.0 | 2.0 |
 | vanilla | 93.0 | 15871.5 | 61.8 | 38.0 | 40.0 | 9220.5 | 0.0 | 2.0 |
 
-Latence : une image, après 5 passages d'échauffement, sur 30 répétitions, sur l'appareil indiqué dans run_info.json. B1 garde exactement autant de patchs que Vanilla (budget égal) : son surcoût est à la construction, pas à l'inférence. Le pic mémoire GPU est mesuré par catégorie, toutes variantes chargées ; le pic de RAM du processus est dans run_info.json.
+Latence : une image, carte de chaleur comprise, après 5 passages d'échauffement, sur 30 répétitions ; GPU : l'appareil indiqué dans run_info.json. Latence sur processeur pas encore mesurée (`python -m src.protocol.latency_cpu --data-root …`). B3 ne change que le seuil : il ne coûte rien de plus à l'inférence. B1 garde exactement autant de patchs que Vanilla (budget égal) : son surcoût est à la construction, pas à l'inférence. Le pic mémoire GPU est mesuré par catégorie, toutes variantes chargées ; le pic de RAM du processus est dans run_info.json.
 
 ## 9. Éclairage d'origine (contrôle)
 
@@ -287,10 +325,46 @@ Cas du test (catégorie × éclairage, moyenne sur graines et intensités) où B
 | transistor | gamma | B3 | recall | 0.845 | 0.964 | -0.119 | 0.087 | 0.061 |
 | transistor | gamma | B3 | f1 | 0.846 | 0.938 | -0.092 | 0.087 | 0.061 |
 
+## 15. QR6 (1/2) : anomalies logiques
+
+Rappel par type de défaut, test. Les anomalies **logiques** sont celles où la pièce est intacte mais retournée ou mal placée (`metal_nut/flip`, `transistor/misplaced`) ; les autres sont des défauts d'aspect (rayure, trou, couleur…). Hypothèse H9 dans `docs/HYPOTHESES.md`.
+
+| Catégorie | Défaut | Nature | Vanilla origine | Vanilla modifié | B3 modifié | B2-Instance Norm+B3 modifié |
+|---|---|---|---|---|---|---|
+| carpet | color | aspect | 1.000 | 1.000 | 1.000 | 1.000 |
+| carpet | cut | aspect | 1.000 | 1.000 | 1.000 | 1.000 |
+| carpet | hole | aspect | 1.000 | 1.000 | 0.998 | 1.000 |
+| carpet | metal_contamination | aspect | 1.000 | 0.993 | 0.967 | 0.993 |
+| carpet | thread | aspect | 1.000 | 1.000 | 0.997 | 0.986 |
+| metal_nut | bent | aspect | 1.000 | 1.000 | 0.978 | 0.987 |
+| metal_nut | color | aspect | 1.000 | 1.000 | 0.981 | 0.997 |
+| metal_nut | flip | **logique** | 1.000 | 1.000 | 1.000 | 1.000 |
+| metal_nut | scratch | aspect | 1.000 | 1.000 | 0.982 | 0.997 |
+| screw | manipulated_front | aspect | 0.725 | 0.914 | 0.614 | 0.665 |
+| screw | scratch_head | aspect | 0.882 | 0.969 | 0.685 | 0.918 |
+| screw | scratch_neck | aspect | 0.961 | 0.993 | 0.937 | 0.920 |
+| screw | thread_side | aspect | 0.750 | 0.919 | 0.585 | 0.543 |
+| screw | thread_top | aspect | 0.979 | 0.997 | 0.939 | 0.958 |
+| transistor | bent_lead | aspect | 1.000 | 1.000 | 0.984 | 0.886 |
+| transistor | cut_lead | aspect | 1.000 | 1.000 | 1.000 | 0.965 |
+| transistor | damaged_case | aspect | 1.000 | 1.000 | 0.997 | 0.952 |
+| transistor | misplaced | **logique** | 1.000 | 0.997 | 0.930 | 0.914 |
+
+**H9 : réfutée (critère : rappel plus bas d'au moins 0.05 dans les deux catégories).** metal_nut/flip : 1.000 contre 0.994 pour les autres défauts (écart -0.006) ; transistor/misplaced : 0.914 contre 0.934 pour les autres défauts (écart +0.020) — méthode B2-Instance Norm+B3, éclairages modifiés.
+
+## 16. QR6 (2/2) : flou et perspective (décalages non photométriques)
+
+Pas encore calculé : `python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6`, puis `python -m src.protocol.analyze_protocol --results results/protocol_qr6`.
+
+
+
+
+
 ## Limites
 
 - Catégories évaluées : carpet, metal_nut, screw, transistor.
-- Changements d'éclairage synthétiques ; pas de validation sous éclairage réel (MVTec AD 2).
+- Changements d'éclairage synthétiques ; validation sous éclairage réel à part (MVTec AD 2, `docs/MVTEC_AD2.md`).
 - Les graines font varier à la fois le découpage et le coreset.
 - Les intervalles bootstrap rééchantillonnent les images de test à seuil fixé : ils n'incluent pas la variabilité de la calibration (voir QR4 pour cet effet).
 - Les différentes conditions d'éclairage réutilisent les mêmes images originales : elles ne sont pas indépendantes.
+- La garantie de B3 est **marginale** (en moyenne sur les images d'un même éclairage) : elle ne promet rien image par image, ni si l'éclairage continue de dériver après la calibration (voir la section 13).

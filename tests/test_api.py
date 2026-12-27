@@ -121,6 +121,9 @@ def test_calibrate_updates_threshold(client):
     assert body["n_images"] == 20
     assert body["previous_threshold"] == 0.5
     assert body["scores_min"] <= body["new_threshold"] <= body["scores_max"]
+    # règle conforme montrée dans l'interface : la limite est le k-ième plus petit score, k = ceil(21 × 0,9) = 19
+    assert body["rank"] == 19 and len(body["scores"]) == 20 and body["scores"] == sorted(body["scores"])
+    assert body["scores"][body["rank"] - 1] == body["new_threshold"]
 
     pred = post_predict(client, normal_image()).json()
     assert pred["threshold_source"] == "calibrated"
@@ -280,3 +283,78 @@ def test_study_endpoint_without_results(client, monkeypatch, tmp_path):
     monkeypatch.setattr("app.config.PROTOCOL_DIR", tmp_path / "absent")
     r = client.get("/study")
     assert r.status_code == 404 and "notebook" in r.json()["detail"]
+
+
+def test_preview_gives_one_thumbnail_per_lighting(client):
+    import base64
+    import cv2
+    import numpy as np
+    img = np.full((300, 300, 3), 160, np.uint8)
+    ok, png = cv2.imencode(".png", img)
+    r = client.post("/preview", files={"image": ("p.png", png.tobytes(), "image/png")}, data={"severity": "3", "size": "96"})
+    assert r.status_code == 200
+    prev = r.json()["previews"]
+    assert set(prev) == {"normal", "brightness", "contrast", "gamma", "color_temperature", "shading"}
+    thumbs = {k: cv2.imdecode(np.frombuffer(base64.b64decode(v), np.uint8), cv2.IMREAD_COLOR) for k, v in prev.items()}
+    assert all(t.shape == (96, 96, 3) for t in thumbs.values())
+    assert thumbs["brightness"].mean() < thumbs["normal"].mean()          # « plus sombre » est bien plus sombre
+    assert client.post("/preview", files={"image": ("p.png", png.tobytes(), "image/png")}, data={"severity": "9"}).status_code == 422
+
+
+def test_study_files_are_served_from_an_allowlist_only(client, tmp_path, monkeypatch):
+    prot = tmp_path / "protocol"
+    (prot / "summary").mkdir(parents=True)
+    (prot / "summary" / "summary_costs.csv").write_text("variant,latency_p50_ms\nvanilla,38.1\n", encoding="utf-8")
+    monkeypatch.setattr("app.config.PROTOCOL_DIR", prot)
+    r = client.get("/study/file/costs")
+    assert r.status_code == 200 and r.text.startswith("variant,") and r.headers["content-type"].startswith("text/csv")
+    assert client.get("/study/file/pixel").status_code == 404                   # fichier absent
+    for bad in ["../../app/config.py", "summary%2Fsummary_costs.csv", "REPORT"]:  # hors de la liste
+        assert client.get(f"/study/file/{bad}").status_code == 404
+
+
+
+def test_study_tab_files_for_paired_tests_and_qr6_are_allowlisted(client, tmp_path, monkeypatch):
+    prot = tmp_path / "protocol"
+    (prot / "summary").mkdir(parents=True)
+    for f in ["paired_tests.csv", "recall_by_defect.csv"]:
+        (prot / "summary" / f).write_text("a,b\n1,2\n", encoding="utf-8")
+    monkeypatch.setattr("app.config.PROTOCOL_DIR", prot)
+    assert client.get("/study/file/paired_tests").status_code == 200
+    assert client.get("/study/file/recall_by_defect").status_code == 200
+    assert client.get("/study/file/nope").status_code == 404
+
+
+# ------------------------------------------------------------------ /history
+def test_history_groups_methods_counts_errors_and_records_the_calibration(client, tmp_path):
+    good, bad = normal_image(3), defect_image(3)
+    for m in ("baseline", "b3"):
+        assert post_predict(client, good, method=m, shift="brightness", severity="3", inspection_id="p1",
+                            truth="normal").status_code == 200
+        assert post_predict(client, bad, method=m, inspection_id="p2", truth="anomaly").status_code == 200
+    h = client.get("/history").json()
+    assert h["total_predictions"] == 4 and [i["id"] for i in h["inspections"]] == ["p2", "p1"]
+    p1 = h["inspections"][1]
+    assert p1["lighting"] == "brightness" and p1["severity"] == "3" and p1["truth"] == "normal"
+    assert set(p1["methods"]) == {"baseline", "b3"}
+    s = {r["method"]: r for r in h["summary"]}
+    assert s["baseline"]["known_good"] == 1 and s["baseline"]["known_bad"] == 1
+    assert s["baseline"]["false_alarms"] == int(p1["methods"]["baseline"]["decision"] == "anomaly")
+
+    # une recalibration est tracée sur les inspections suivantes
+    files = [("images", (f"g{i}.png", png_bytes(normal_image(i)), "image/png")) for i in range(20, 40)]
+    assert client.post("/calibrate", data={"category": "screw", "method": "baseline", "alpha": "0.1"},
+                       files=files).status_code == 200
+    post_predict(client, good, method="baseline", inspection_id="p3", truth="normal")
+    last = client.get("/history?limit=1").json()["inspections"][0]["methods"]["baseline"]
+    assert last["threshold_source"] == "calibrated" and last["calibrated_at"]
+
+    # persistance, export et remise à zéro
+    from app.api.main import create_app
+    again = TestClient(create_app(backend="mock", state_dir=tmp_path))
+    assert again.get("/history").json()["total_predictions"] == 5
+    csv_text = client.get("/history/export.csv").text
+    assert csv_text.startswith("time,inspection_id,") and csv_text.count("\n") == 6
+    assert client.delete("/history").json()["removed"] == 5
+    assert client.get("/history").json()["total_predictions"] == 0
+    assert post_predict(client, good, truth="peut-etre").status_code == 422

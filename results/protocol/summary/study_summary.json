@@ -2395,6 +2395,100 @@
       "fpr_reference": 0.0608
     }
   ],
+  "paired_tests": [
+    {
+      "method": "B2-Instance Norm+B3",
+      "versus": "Vanilla",
+      "metric": "f1",
+      "n_blocks": 180,
+      "mean_diff": 0.055503,
+      "median_diff": 0.039689,
+      "share_better": 0.727778,
+      "p_value": 0.0,
+      "p_holm": 0.0
+    },
+    {
+      "method": "B2-Instance Norm+B3",
+      "versus": "B3",
+      "metric": "f1",
+      "n_blocks": 180,
+      "mean_diff": 0.026352,
+      "median_diff": 0.016584,
+      "share_better": 0.711111,
+      "p_value": 0.0,
+      "p_holm": 0.0
+    },
+    {
+      "method": "B3",
+      "versus": "Vanilla",
+      "metric": "f1",
+      "n_blocks": 180,
+      "mean_diff": 0.029152,
+      "median_diff": 0.007516,
+      "share_better": 0.555556,
+      "p_value": 9.9e-05,
+      "p_holm": 9.9e-05
+    },
+    {
+      "method": "B3",
+      "versus": "Vanilla",
+      "metric": "fpr",
+      "n_blocks": 180,
+      "mean_diff": -0.336102,
+      "median_diff": -0.258333,
+      "share_better": 0.05,
+      "p_value": 0.0,
+      "p_holm": 0.0
+    },
+    {
+      "method": "B2-Instance Norm+B3",
+      "versus": "B3",
+      "metric": "fpr",
+      "n_blocks": 180,
+      "mean_diff": -0.133035,
+      "median_diff": -0.066667,
+      "share_better": 0.144444,
+      "p_value": 0.0,
+      "p_holm": 0.0
+    },
+    {
+      "method": "B2-Instance Norm+B3",
+      "versus": "B2-Instance Norm",
+      "metric": "f1",
+      "n_blocks": 180,
+      "mean_diff": 0.032434,
+      "median_diff": 0.007513,
+      "share_better": 0.55,
+      "p_value": 0.0,
+      "p_holm": 1e-06
+    },
+    {
+      "method": "B2-Instance Norm",
+      "versus": "Vanilla",
+      "metric": "auroc",
+      "n_blocks": 180,
+      "mean_diff": 0.015274,
+      "median_diff": 0.003125,
+      "share_better": 0.677778,
+      "p_value": 0.0,
+      "p_holm": 0.0
+    },
+    {
+      "method": "B1",
+      "versus": "Vanilla",
+      "metric": "auroc",
+      "n_blocks": 180,
+      "mean_diff": 0.008034,
+      "median_diff": 0.000946,
+      "share_better": 0.566667,
+      "p_value": 1e-06,
+      "p_holm": 2e-06
+    }
+  ],
+  "qr6_hypotheses": {
+    "H9": "réfutée (critère : rappel plus bas d'au moins 0.05 dans les deux catégories)",
+    "H8": "pas encore calculé"
+  },
   "categories_evaluated": [
     "carpet",
     "metal_nut",

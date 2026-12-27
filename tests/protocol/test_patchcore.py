@@ -69,3 +69,33 @@ def test_score_shapes_and_maps(extractor):
     m = PatchCoreModel("vanilla", extractor, coreset_ratio=0.2).fit(_images(4))
     s, maps = m.score(_images(3, seed=2))
     assert s.shape == (3,) and maps.shape == (3, 64, 64) and np.all(s >= 0)
+
+
+def test_dua_moves_bn_statistics_towards_target_without_touching_weights():
+    import copy
+    from src.protocol.patchcore import weights_fingerprint
+    ex = FeatureExtractor("resnet18", ("layer2", "layer3"), pretrained=False, device="cpu", image_size=64)
+    w0 = weights_fingerprint(ex.model)
+    src = ex.estimate_bn(_images(6, value=100))
+    bright = _images(8, value=200, seed=3)
+    full = copy.deepcopy(ex).estimate_bn(bright)                 # AdaBN : tout réestimé sur la cible
+    dua = ex.dua_bn(src, bright, n_aug=4)
+    m_src, m_full, m_dua = src[0][0], full[0][0], dua[0][0]
+    d_src, d_full = (m_dua - m_src).norm(), (m_full - m_dua).norm()
+    assert d_src > 0                                              # les statistiques ont bougé vers la cible…
+    assert d_full > 0 and (m_full - m_src).norm() > d_full        # … sans aller jusqu'à l'estimation complète
+    assert weights_fingerprint(ex.model) == w0                    # aucun poids modifié
+    assert all(b.momentum == 0.1 and not b.training for b in ex._bns())
+
+
+def test_dua_variant_scores_and_restores_source_state(extractor):
+    m = PatchCoreModel("dua", extractor, coreset_ratio=0.2, seed=0).fit(_images(6))
+    imgs = _images(3, seed=5)
+    m.adapt(None)
+    s_source, _ = m.score(imgs, with_maps=False)
+    m.adapt(_images(4, value=190, seed=7))
+    s_adapted, _ = m.score(imgs, with_maps=False)
+    m.adapt(None)
+    s_back, _ = m.score(imgs, with_maps=False)
+    assert s_source.shape == (3,) and not np.allclose(s_source, s_adapted)
+    assert np.allclose(s_source, s_back)

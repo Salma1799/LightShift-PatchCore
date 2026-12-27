@@ -45,7 +45,7 @@ b1:
 
 decision:
   alpha: 0.10              # FPR visé par le seuil conforme ; nécessite n >= 9 images de calibration
-  n_curve: [5, 10, 20, 30, 40]   # QR4 : nombre d'images de calibration B3
+  n_curve: [0, 1, 5, 10, 20, 30, 40, 50]   # QR4 : n images de calibration B3 (0 = limite d'origine)
   n_curve_draws: 50        # tirages aléatoires par valeur de n
   # Règle de choix de la méthode finale, appliquée sur la VALIDATION uniquement :
   # F1 moyen le plus haut parmi les méthodes dont le FPR moyen reste <= alpha + fpr_margin.

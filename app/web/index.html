@@ -62,6 +62,44 @@
   }
   .segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
+  /* ---------------------------------------------------------------- vues (banc / étude) */
+  .views { display: flex; gap: 4px; padding: 0 clamp(16px, 4vw, 40px); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .views a { padding: 12px 14px; color: var(--ink-soft); text-decoration: none; font-weight: 650; font-size: .95rem; border-bottom: 3px solid transparent; }
+  .views a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .views a:focus-visible { outline: 3px solid var(--lamp); outline-offset: -3px; }
+  .etude section { margin-top: 36px; }
+  .etude section:first-child { margin-top: 0; }
+  .etude .panel { margin-top: 14px; }
+  .etude table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; min-width: 560px; }
+  .etude th, .etude td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .etude th { color: var(--ink-soft); font-weight: 600; }
+  .etude td.num, .etude th.num { text-align: right; }
+  .etude tr.selected td { font-weight: 650; }
+  .etude tr.group td { color: var(--ink-soft); font-weight: 700; padding-top: 16px; border-bottom: 0; }
+  .etude .table-scroll { overflow-x: auto; }
+  .etude .src { margin: 10px 0 0; color: var(--ink-soft); font-size: .84rem; }
+  .etude .src code { font-size: .82rem; }
+  .etude figure { margin: 0; }
+  .etude figure img { max-width: 100%; height: auto; display: block; border-radius: var(--radius-s); }
+  .etude .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+  .waffles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 14px; }
+  .waffle-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 18px; }
+  .waffle-card.selected { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+  .waffle-card h3 { margin: 0 0 12px; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+  .waffle-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .waffle-pair p { margin: 0 0 6px; font-size: .82rem; color: var(--ink-soft); }
+  .waffle { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+  .waffle i { aspect-ratio: 1; border-radius: 50%; background: #D3DADF; }
+  .waffle i.err { background: var(--fail); }
+  .waffle-pair .waffle-num { margin: 8px 0 0; font-size: 1.5rem; color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+  .waffle-pair .waffle-num small { display: block; font-size: .8rem; font-weight: 500; color: var(--ink-soft); }
+  .verdict-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; background: var(--steel); color: var(--ink-soft); }
+  .verdict-chip[data-v="ok"] { background: var(--pass-bg); color: var(--pass); }
+  .verdict-chip[data-v="ko"] { background: var(--fail-bg); color: var(--fail); }
+  .verdict-chip[data-v="mid"] { background: #FFF4DC; color: #8A5A00; }
+  .etude td small { display: block; color: var(--ink-soft); font-size: .84rem; margin-top: 2px; }
+  .pending { color: var(--ink-soft); }
+
   /* ---------------------------------------------------------------- étapes */
   .steps {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; list-style: none; margin: 0;
@@ -101,6 +139,23 @@
   }
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .stage .overlay { opacity: 0; transition: opacity .15s linear; }
+  .stage .truth, .duo-truth { pointer-events: none; }
+  /* comparaison avant / après : modèle d'origine à gauche, LightShift à droite du trait */
+  .compare { position: absolute; inset: 0; --cut: 50%; touch-action: none; cursor: ew-resize; }
+  .compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .compare #cmpB { clip-path: inset(0 0 0 var(--cut)); }
+  .cmp-handle { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -1px; background: #fff;
+    box-shadow: 0 0 0 1px rgba(29, 42, 51, .45); outline: none; }
+  .cmp-handle::after { content: "↔"; position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+    display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--ink); font-size: 1.1rem; font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+  .cmp-handle:focus-visible::after { box-shadow: 0 0 0 3px var(--lamp), 0 2px 8px rgba(0, 0, 0, .35); }
+  .cmp-label { position: absolute; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700;
+    color: #fff; background: rgba(29, 42, 51, .88); pointer-events: none; }
+  .cmp-label.a { left: 10px; } .cmp-label.b { right: 10px; }
+  .cmp-label[data-verdict="fail"] { background: var(--fail); } .cmp-label[data-verdict="pass"] { background: var(--pass); }
+  .truth-toggle { display: inline-flex; align-items: center; gap: 8px; }
+  .truth-toggle .swatch { width: 18px; height: 0; border-top: 2px solid #fff; display: inline-block; }
   .dropzone {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #C9D3D9;
     border: 2px dashed #4A5B66; border-radius: var(--radius-s); padding: 24px; cursor: pointer;
@@ -140,6 +195,7 @@
     padding: 10px 12px; border-radius: var(--radius-s); border: 1.5px solid var(--line); background: var(--panel); cursor: pointer;
   }
   .light .swatch { width: 100%; height: 22px; border-radius: 4px; border: 1px solid rgba(0,0,0,.08); }
+  .light .thumb { width: 100%; height: 84px; object-fit: contain; border-radius: 4px; display: block; background: #26353F; }
   .light span { font-size: .9rem; line-height: 1.25; }
   .light[aria-pressed="true"] { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp) inset; background: #FFF9EC; }
   .severity { display: flex; align-items: center; gap: 10px; font-size: .92rem; color: var(--ink-soft); }
@@ -200,6 +256,8 @@
   .duo-card header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
   .duo-card h3 { margin: 0; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .duo-img { aspect-ratio: 1 / 1; width: 100%; border-radius: var(--radius-s); background: #26353F; display: block; object-fit: contain; }
+  .duo-frame { position: relative; }
+  .duo-truth { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .chip { font-size: .85rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--steel); color: var(--ink-soft); }
   .chip[data-verdict="pass"] { background: var(--pass-bg); color: var(--pass); }
   .chip[data-verdict="fail"] { background: var(--fail-bg); color: var(--fail); }
@@ -270,6 +328,15 @@
   .before-after b { font-size: 1.6rem; font-variation-settings: "wdth" 115; }
   .before-after s { color: var(--ink-soft); font-size: 1.1rem; }
 
+  /* ---------------------------------------------------------------- règle conforme (B3) */
+  .rule { margin: 18px 0 0; }
+  .rule figcaption { font-size: .92rem; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+  .rule figcaption b { font-variant-numeric: tabular-nums; }
+  .rule svg { width: 100%; height: auto; display: block; }
+  .rule-legend { margin: 6px 0 0; font-size: .82rem; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rule-legend .k-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--lamp); display: inline-block; box-shadow: 0 0 0 2px var(--ink) inset; }
+  .rule-legend .red-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fail); display: inline-block; margin-left: 10px; }
+
   /* ---------------------------------------------------------------- historique */
   .history { margin-top: 40px; }
   .history-list { display: flex; gap: 12px; overflow-x: auto; padding: 12px 2px 6px; list-style: none; margin: 0; }
@@ -278,6 +345,19 @@
   .history-list li[data-verdict="pass"] img { border-color: var(--pass); }
   .history-list li[data-verdict="fail"] img { border-color: var(--fail); }
   .history-empty { color: var(--ink-soft); font-size: .94rem; margin: 8px 0 0; }
+  .history-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+  .history-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .history-actions a.btn { text-decoration: none; }
+  .log { margin-top: 16px; display: grid; gap: 16px; }
+  .log table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; min-width: 620px; }
+  .log th, .log td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .log th { color: var(--ink-soft); font-weight: 600; }
+  .log td.num, .log th.num { text-align: right; }
+  .log td small { color: var(--ink-soft); display: block; font-size: .78rem; }
+  .log .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .log h3 { margin: 0 0 4px; font-size: 1rem; }
+  .log .hint { margin: 0 0 8px; }
+  .log .err { color: var(--fail); font-weight: 650; }
 
   .banner { display: none; margin: 0 0 20px; padding: 12px 16px; border-radius: var(--radius-s); background: var(--fail-bg); color: #7A1F18; border: 1px solid #EBB8B2; }
   .banner.show { display: block; }
@@ -301,13 +381,18 @@
   <div class="status" id="status" data-state="loading" role="status"><span class="dot"></span><span>Connexion…</span></div>
 </header>
 
-<ol class="steps" aria-label="Déroulement">
+<nav class="views" aria-label="Vues">
+  <a href="#banc" data-view="banc" aria-current="page">Banc d'inspection</a>
+  <a href="#etude" data-view="etude">Résultats de l'étude</a>
+</nav>
+
+<ol class="steps" id="steps" aria-label="Déroulement">
   <li id="step1"><span>1</span>Posez une pièce dans la cabine</li>
   <li id="step2"><span>2</span>Changez la lumière de l'atelier</li>
   <li id="step3"><span>3</span>Lisez le verdict et recalibrez si besoin</li>
 </ol>
 
-<main>
+<main id="view-banc">
   <div class="banner" id="banner" role="alert"></div>
 
   <section class="bench">
@@ -318,6 +403,13 @@
         <div class="stage" id="stage" data-busy="false">
           <img id="photo" alt="" hidden>
           <img id="overlay" class="overlay" alt="Zones suspectes en couleur" hidden>
+          <div class="compare" id="compare" hidden>
+            <img id="cmpA" alt=""><img id="cmpB" alt="">
+            <span class="cmp-label a" id="cmpLabelA"></span><span class="cmp-label b" id="cmpLabelB"></span>
+            <div class="cmp-handle" id="cmpHandle" role="slider" tabindex="0" aria-label="Partage entre le modèle d'origine (à gauche) et LightShift (à droite)"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+          </div>
+          <img id="truth" class="truth" alt="Contour du vrai défaut" hidden>
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choisir une photo de pièce">
             <div>
               <strong>Déposez une photo de pièce ici</strong>
@@ -332,9 +424,13 @@
         </div>
         <input type="file" id="fileInput" accept="image/png,image/jpeg" class="visually-hidden">
         <div class="booth-controls" id="boothControls" hidden>
-          <label>Zones suspectes
+          <label id="overlayLabel">Zones suspectes
             <input type="range" id="overlayRange" min="0" max="100" value="55" aria-label="Afficher les zones suspectes">
           </label>
+          <label class="truth-toggle" id="truthToggle" hidden title="Tracé à partir du masque fourni par MVTec AD">
+            <input type="checkbox" id="truthCheck" checked> <span class="swatch" aria-hidden="true"></span> Vrai défaut
+          </label>
+          <button class="link-btn" type="button" id="compareBtn" aria-pressed="false">Comparer origine et LightShift</button>
           <button class="link-btn" type="button" id="changePart">Choisir une photo sur mon PC</button>
           <button class="link-btn" type="button" data-example="good">Pièce saine</button>
           <button class="link-btn" type="button" data-example="bad">Pièce abîmée</button>
@@ -409,17 +505,17 @@
     <div class="duo-grid">
       <article class="duo-card" id="duo-baseline">
         <header><h3><span class="series-mark baseline" aria-hidden="true"></span>Modèle d'origine</h3><span class="chip">En attente</span></header>
-        <img class="duo-img" alt="" hidden>
+        <div class="duo-frame"><img class="duo-img" alt="" hidden><img class="duo-truth" alt="" hidden></div>
         <p>Posez une pièce dans la cabine pour comparer.</p>
       </article>
       <article class="duo-card" id="duo-b3">
         <header><h3><span class="series-mark b3" aria-hidden="true"></span>B3 : limite recalculée</h3><span class="chip">En attente</span></header>
-        <img class="duo-img" alt="" hidden>
+        <div class="duo-frame"><img class="duo-img" alt="" hidden><img class="duo-truth" alt="" hidden></div>
         <p>Posez une pièce dans la cabine pour comparer.</p>
       </article>
       <article class="duo-card" id="duo-lightshift">
         <header><h3><span class="series-mark lightshift" aria-hidden="true"></span>LightShift</h3><span class="chip">En attente</span></header>
-        <img class="duo-img" alt="" hidden>
+        <div class="duo-frame"><img class="duo-img" alt="" hidden><img class="duo-truth" alt="" hidden></div>
         <p>Posez une pièce dans la cabine pour comparer.</p>
       </article>
     </div>
@@ -450,16 +546,6 @@
   </section>
 
   <!-- ---------------------------------------------------------- étude -->
-  <section class="study" aria-labelledby="studyTitle">
-    <h2 id="studyTitle">Ce que montre l'étude</h2>
-    <p class="hint">Résultats du protocole commun : mêmes images pour toutes les méthodes, choix fait sur la validation, résultats sur un test jamais consulté.</p>
-    <div class="panel study-panel" id="studyPanel">
-      <p class="study-lead" id="studyLead">Chargement…</p>
-      <div class="table-scroll" id="studyTable"></div>
-      <ul id="studyLimits" hidden></ul>
-      <p class="study-meta" id="studyMeta"></p>
-    </div>
-  </section>
 
   <!-- ---------------------------------------------------------- recalibration -->
   <section class="recal" aria-labelledby="recalTitle">
@@ -500,14 +586,131 @@
       </div>
       <div class="before-after" id="beforeAfter" hidden><s id="baBefore"></s><span aria-hidden="true">devient</span><b id="baAfter"></b></div>
       <p class="result-line" id="recalResult" role="status"></p>
+      <figure class="rule" id="rule" hidden>
+        <figcaption id="ruleCaption"></figcaption>
+        <svg id="ruleSvg" role="img" aria-labelledby="ruleCaption" viewBox="0 0 640 150"></svg>
+        <p class="rule-legend"><span class="k-dot"></span> le score qui devient la limite <span class="red-dot"></span> au-dessus : fausses alertes tolérées</p>
+      </figure>
     </div>
   </section>
 
   <!-- ---------------------------------------------------------- historique -->
   <section class="history" aria-labelledby="histTitle">
-    <h2 id="histTitle">Pièces inspectées</h2>
+    <div class="history-head">
+      <h2 id="histTitle">Pièces inspectées</h2>
+      <div class="history-actions">
+        <a class="btn ghost" href="/history/export.csv" download id="histExport">Exporter en CSV</a>
+        <button class="btn ghost" type="button" id="histClear">Vider l'historique</button>
+      </div>
+    </div>
     <p class="history-empty" id="historyEmpty">Les pièces que vous inspectez apparaîtront ici, avec leur verdict.</p>
     <ul class="history-list" id="history"></ul>
+    <div class="log" id="log" hidden>
+      <div class="panel">
+        <h3>Erreurs de chaque méthode depuis le début de l'historique</h3>
+        <p class="hint">Comptées seulement sur les pièces d'exemple, dont on sait si elles sont saines ou abîmées.</p>
+        <div class="table-scroll" id="logSummary"></div>
+      </div>
+      <div class="panel">
+        <h3>Dernières inspections</h3>
+        <p class="hint">Chaque pièce est analysée par les trois méthodes. Sous chaque verdict, la limite utilisée et d'où elle vient.</p>
+        <div class="table-scroll" id="logTable"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<main id="view-etude" class="etude" hidden>
+  <section aria-labelledby="etTitle">
+    <h2 id="etTitle">Sur 100 pièces, combien d'erreurs ?</h2>
+    <p class="hint">Test, 15 éclairages modifiés, 3 graines, 4 catégories. Chaque point est une pièce ; en rouge, une erreur. Tous les chiffres de cet onglet sont lus dans les fichiers de résultats du projet.</p>
+    <div class="waffles" id="etWaffles"><p class="pending">Chargement…</p></div>
+  </section>
+
+  <section class="study" id="sec-methodes" aria-labelledby="studyTitle">
+    <h2 id="studyTitle">Toutes les méthodes, avec leurs intervalles</h2>
+    <p class="hint">Résultats du protocole commun : mêmes images pour toutes les méthodes, choix fait sur la validation, résultats sur un test jamais consulté.</p>
+    <div class="panel study-panel" id="studyPanel">
+      <p class="study-lead" id="studyLead">Chargement…</p>
+      <div class="table-scroll" id="studyTable"></div>
+      <ul id="studyLimits" hidden></ul>
+      <p class="study-meta" id="studyMeta"></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="etGoTitle">
+    <h2 id="etGoTitle">Les jalons GO/NO-GO du sujet</h2>
+    <div class="panel"><div class="table-scroll" id="etGo"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etCatTitle">
+    <h2 id="etCatTitle">Pièce par pièce</h2>
+    <p class="hint">Moyenne des 3 graines sur les éclairages modifiés.</p>
+    <div class="panel"><div class="table-scroll" id="etCat"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etShiftTitle">
+    <h2 id="etShiftTitle">Lumière par lumière</h2>
+    <p class="hint">Moyenne des 3 graines, des 4 catégories et des 3 intensités.</p>
+    <div class="panel"><div class="table-scroll" id="etShift"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etTestTitle">
+    <h2 id="etTestTitle">Le gain pourrait-il venir du hasard ?</h2>
+    <p class="hint">Test de Wilcoxon apparié sur les 180 blocs (graine × pièce × lumière modifiée), correction de Holm pour les 8 comparaisons.</p>
+    <div class="panel"><div class="table-scroll" id="etTests"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etFigTitle">
+    <h2 id="etFigTitle">En images</h2>
+    <div class="panel figs" id="etFigs"></div>
+  </section>
+
+  <section aria-labelledby="etN">
+    <h2 id="etN">Combien de photos faut-il pour recalibrer ?</h2>
+    <p class="hint">Tirages aléatoires de n photos saines sous la nouvelle lumière. Le 90ᵉ centile dit ce qui arrive dans un mauvais cas sur dix.</p>
+    <div class="panel"><div class="table-scroll" id="etQr4"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etAblTitle">
+    <h2 id="etAblTitle">Ablations</h2>
+    <p class="hint">Validation, graine 42, intensité 3, moyenne des 4 catégories ; F1, rappel et fausses alertes avec la limite recalibrée (B3).</p>
+    <div class="panel"><div class="table-scroll" id="etAbl"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etLogicTitle">
+    <h2 id="etLogicTitle">Et quand la pièce est intacte mais mal placée ?</h2>
+    <p class="hint">Rappel par type de défaut, test. Un écrou retourné ou un transistor déplacé n'a rien d'abîmé : c'est une anomalie logique (QR6, hypothèse H9).</p>
+    <div class="panel"><div class="table-scroll" id="etLogic"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etQr6Title">
+    <h2 id="etQr6Title">Et si ce n'est pas la lumière qui change ?</h2>
+    <p class="hint">Flou et perspective, même protocole, graine 42 (QR6, hypothèse H8 écrite avant le calcul).</p>
+    <div class="panel"><div class="table-scroll" id="etQr6"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etPixTitle">
+    <h2 id="etPixTitle">Localisation des défauts</h2>
+    <p class="hint">AU-PRO jusqu'à 30 % de fausses alertes par pixel, moyenne des 3 graines.</p>
+    <div class="panel"><div class="table-scroll" id="etPix"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etCostTitle">
+    <h2 id="etCostTitle">Ce que ça coûte</h2>
+    <p class="hint">Une image à la fois, carte de chaleur comprise, après échauffement : sur le GPU T4 de Kaggle et, si mesuré, sur un processeur.</p>
+    <div class="panel"><div class="table-scroll" id="etCost"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etAd2Title">
+    <h2 id="etAd2Title">De vraies photos sous plusieurs lumières : MVTec AD 2</h2>
+    <p class="hint">Banque et limite apprises sous la lumière normale, jamais réglées sur ces images (protocole figé avant le calcul : docs/MVTEC_AD2.md).</p>
+    <div class="panel"><div class="table-scroll" id="etAd2"><p class="pending">Chargement…</p></div></div>
+  </section>
+
+  <section aria-labelledby="etVerTitle">
+    <h2 id="etVerTitle">L'application donne-t-elle les mêmes scores que l'étude ?</h2>
+    <div class="panel"><div class="table-scroll" id="etVer"><p class="pending">Chargement…</p></div></div>
   </section>
 </main>
 
@@ -536,7 +739,8 @@
   const state = {
     category: "metal_nut", method: "baseline", shift: null, severity: 2, alpha: 0.1,
     source: "generated", image: null,   // { blob, name, kind: "good"|"bad"|"upload", url }
-    backend: null, history: [], requestId: 0, calibratedFor: null, driftFor: null, examplesSource: {}, calibPool: {},
+    backend: null, history: [], requestId: 0, calibratedFor: null, driftFor: null, examplesSource: {}, calibPool: {}, truthUrl: null,
+    previews: null, previewKey: null, compare: false, lastResults: null, cut: 50,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -598,7 +802,9 @@
     LIGHTS.forEach((l) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "light";
       b.setAttribute("aria-pressed", String(l.id === state.shift));
-      b.innerHTML = `<div class="swatch" style="background:${l.swatch}"></div><span>${l.label}</span>`;
+      const thumb = state.previews && state.previews[l.id || "normal"];
+      b.innerHTML = (thumb ? `<img class="thumb" src="data:image/png;base64,${thumb}" alt="">`
+                           : `<div class="swatch" style="background:${l.swatch}"></div>`) + `<span>${l.label}</span>`;
       b.onclick = () => { state.shift = l.id; renderLights(); analyse(); };
       wrap.appendChild(b);
     });
@@ -623,6 +829,10 @@
   async function setImage(blob, name, kind) {
     state.image = { blob, name, kind, url: URL.createObjectURL(blob) };
     const meta = blob.meta || {};
+    state.lastResults = null; state.previews = null; renderCompare(); loadPreviews();
+    state.truthUrl = kind === "bad" && meta.source === "mvtec" && meta.name
+      ? `/examples/${state.category}/contour?name=${encodeURIComponent(meta.name)}` : null;
+    applyTruth();
     $("sourceNote").textContent = kind === "upload" ? `Votre photo : ${name}`
       : meta.source === "mvtec" ? `Photo réelle MVTec AD : ${meta.name}${meta.defect ? ` (défaut : ${meta.defect.replaceAll("_", " ")})` : ""}`
       : "Pièce d'exemple dessinée (mode démo)";
@@ -645,8 +855,11 @@
   }
 
   // ------------------------------------------------------------------ analyse
-  function predictForm(method) {
+  function predictForm(method, inspectionId) {
     const fd = new FormData();
+    if (inspectionId) fd.append("inspection_id", inspectionId);
+    const truth = { good: "normal", bad: "anomaly" }[state.image.kind];
+    if (truth) fd.append("truth", truth);
     fd.append("image", state.image.blob, state.image.name);
     fd.append("category", state.category);
     fd.append("method", method);
@@ -659,7 +872,8 @@
     const id = ++state.requestId;
     $("stage").dataset.busy = "true";
     const methods = ["baseline", "b3", "lightshift"];
-    const results = await Promise.allSettled(methods.map((m) => api("/predict", { method: "POST", body: predictForm(m) })));
+    const inspectionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const results = await Promise.allSettled(methods.map((m) => api("/predict", { method: "POST", body: predictForm(m, inspectionId) })));
     if (id !== state.requestId) return;   // une analyse plus récente est en cours
     $("stage").dataset.busy = "false";
     const byMethod = Object.fromEntries(methods.map((m, i) => [m, results[i]]));
@@ -667,7 +881,10 @@
     if (main.status === "fulfilled") { showBanner(""); renderResult(main.value); }
     else renderError(main.reason.message);
     renderDuo(byMethod);
+    state.lastResults = byMethod; renderCompare();
+    applyTruth();
     refreshLatency();
+    refreshLog();
     $("driftBtn").disabled = false;
     if (state.backend === "mock" && state.driftFor !== state.image.url) measureDrift();
   }
@@ -866,6 +1083,61 @@
     $("gauge").hidden = true; $("advice").classList.remove("show");
   }
 
+  // ------------------------------------------------------------------ vignettes : la pièce sous chaque lumière
+  async function loadPreviews() {
+    if (!state.image) return;
+    const key = `${state.image.url}|${state.severity}`;
+    if (state.previewKey === key) return;
+    state.previewKey = key;
+    const fd = new FormData();
+    fd.append("image", state.image.blob, state.image.name); fd.append("severity", String(state.severity));
+    try {
+      const r = await api("/preview", { method: "POST", body: fd });
+      if (state.previewKey === key) { state.previews = r.previews; renderLights(); }
+    } catch { /* les dégradés restent affichés */ }
+  }
+
+  // ------------------------------------------------------------------ comparaison avant / après
+  function setCut(p) {
+    state.cut = Math.max(0, Math.min(100, p));
+    $("compare").style.setProperty("--cut", `${state.cut}%`);
+    const h = $("cmpHandle"), v = Math.round(state.cut);
+    h.setAttribute("aria-valuenow", String(v));
+    h.setAttribute("aria-valuetext", `${v} % modèle d'origine, ${100 - v} % LightShift`);
+  }
+
+  function renderCompare() {
+    $("compareBtn").setAttribute("aria-pressed", String(state.compare));
+    $("compareBtn").textContent = state.compare ? "Revenir à une seule méthode" : "Comparer origine et LightShift";
+    const on = state.compare && !!state.lastResults;
+    $("compare").hidden = !on;
+    $("overlayLabel").hidden = on;      // les deux cartes sont déjà superposées à la photo
+    if (!on) return;
+    [["baseline", "cmpA", "cmpLabelA", "Modèle d'origine"], ["lightshift", "cmpB", "cmpLabelB", "LightShift"]].forEach(([m, imgId, labId, name]) => {
+      const res = state.lastResults[m], img = $(imgId), lab = $(labId);
+      if (res && res.status === "fulfilled") {
+        const fail = res.value.decision === "anomaly";
+        img.src = `data:image/png;base64,${res.value.anomaly_map}`;
+        img.alt = `${name} : ${fail ? "défaut détecté" : "conforme"}, zones suspectes en rouge`;
+        lab.textContent = `${name} : ${fail ? "défaut" : "conforme"}`; lab.dataset.verdict = fail ? "fail" : "pass";
+      } else {
+        img.removeAttribute("src"); img.alt = `${name} indisponible`;
+        lab.textContent = `${name} : indisponible`; lab.dataset.verdict = "";
+      }
+    });
+  }
+
+  // Contour du vrai défaut (masque MVTec), sur la cabine et sur les trois cartes de résultat
+  function applyTruth() {
+    const url = state.truthUrl, on = !!url && $("truthCheck").checked;
+    $("truthToggle").hidden = !url;
+    const pairs = [[$("truth"), $("photo")], ...[...document.querySelectorAll(".duo-frame")].map((f) => [f.querySelector(".duo-truth"), f.querySelector(".duo-img")])];
+    pairs.forEach(([t, base]) => {
+      if (on && t.getAttribute("src") !== url) t.src = url;
+      t.hidden = !on || base.hidden;
+    });
+  }
+
   function updateOverlay() { $("overlay").style.opacity = $("overlayRange").value / 100; }
 
   function addHistory(src, fail) {
@@ -875,6 +1147,40 @@
     $("history").innerHTML = state.history.map((h) =>
       `<li data-verdict="${h.fail ? "fail" : "pass"}"><img src="${h.src}" alt=""><div>${h.fail ? "Défaut" : "Conforme"}</div><div>${h.label}</div></li>`).join("");
   }
+
+  // ------------------------------------------------------------------ historique (journal de l'API)
+  const SRC_SHORT = { default: "limite d'origine", auto: "B3 pour cette lumière", calibrated: "recalibrée" };
+  const hhmm = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? "" : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+  async function refreshLog() {
+    let h;
+    try { h = await api("/history?limit=15"); } catch { return; }
+    $("log").hidden = !h.total_predictions;
+    if (!h.total_predictions) return;
+    const order = ["baseline", "b3", "lightshift"];
+    const sum = order.map((m) => h.summary.find((r) => r.method === m)).filter(Boolean);
+    const errs = (k, n) => (n ? `<span class="${k ? "err" : ""}">${k}</span> sur ${n}` : "–");
+    $("logSummary").innerHTML = `<table><thead><tr><th>Méthode</th><th class="num">Analyses</th><th class="num">Rejets</th>
+      <th class="num">Fausses alertes (pièces saines)</th><th class="num">Défauts manqués (pièces abîmées)</th></tr></thead><tbody>` +
+      sum.map((r) => `<tr><td>${METHOD_LABEL[r.method] || esc(r.method)}</td><td class="num">${r.inspected}</td><td class="num">${r.rejected}</td>
+        <td class="num">${errs(r.false_alarms, r.known_good)}</td><td class="num">${errs(r.missed, r.known_bad)}</td></tr>`).join("") + "</tbody></table>";
+    const TRUTH = { normal: "saine", anomaly: "abîmée" };
+    const cell = (x, truth) => {
+      if (!x) return "–";
+      const fail = x.decision === "anomaly";
+      const wrong = (truth === "normal" && fail) || (truth === "anomaly" && !fail);
+      const src = SRC_SHORT[x.threshold_source] || x.threshold_source;
+      return `<span class="verdict-chip" data-v="${wrong ? "ko" : fail ? "mid" : "ok"}">${fail ? "Rejet" : "Conforme"}${wrong ? (fail ? " · fausse alerte" : " · manqué") : ""}</span>
+        <small>${src}${x.calibrated_at ? ` à ${hhmm(x.calibrated_at)}` : ""}</small>`;
+    };
+    $("logTable").innerHTML = `<table><thead><tr><th>Heure</th><th>Pièce</th><th>Lumière</th><th>Vérité</th>${order.map((m) => `<th>${METHOD_LABEL[m]}</th>`).join("")}</tr></thead><tbody>` +
+      h.inspections.map((i) => `<tr><td>${hhmm(i.time)}</td><td>${esc(CATEGORIES[i.category] || i.category)}</td>
+        <td>${i.lighting === "origine" ? "normale" : esc((SHIFT_LABEL[i.lighting] || i.lighting).toLowerCase())}${i.severity ? `, ${SEV_LABEL[+i.severity] || i.severity}` : ""}</td>
+        <td>${TRUTH[i.truth] || "inconnue"}</td>${order.map((m) => `<td>${cell(i.methods[m], i.truth)}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+  }
+  $("histClear").addEventListener("click", async () => {
+    try { await api("/history", { method: "DELETE" }); } catch { /* sans effet */ }
+    state.history = []; $("history").innerHTML = ""; $("historyEmpty").hidden = false; $("log").hidden = true;
+  });
 
   // ------------------------------------------------------------------ recalibration
   function minImages(alpha) { let n = 1; while (Math.ceil((n + 1) * (1 - alpha) - 1e-12) > n) n++; return n; }
@@ -915,6 +1221,7 @@
       $("beforeAfter").hidden = false;
       $("baBefore").textContent = `Limite ${fmt(r.previous_threshold)}`;
       $("baAfter").textContent = `Limite ${fmt(r.new_threshold)}`;
+      renderRule(r);
       out.className = "result-line ok";
       out.textContent = `Limite recalibrée à partir de ${r.n_images} pièces saines. Sous cette lumière, au plus ${Math.round(r.alpha * 100)}\u00a0% de fausses alertes en moyenne.`;
       if (state.driftFor) { state.driftFor = null; }
@@ -925,9 +1232,48 @@
     } finally { btn.disabled = false; }
   }
 
+  // Aperçu de la règle conforme : les n scores triés, le k-ième devient la limite
+  function renderRule(r) {
+    const sc = r.scores || [];
+    if (!sc.length || !r.rank) { $("rule").hidden = true; return; }
+    const n = sc.length, k = r.rank, W = 640, H = 150, L = 44, R = 132, T = 12, B = 26;
+    const vals = [...sc, r.previous_threshold, r.new_threshold];
+    let lo = Math.min(...vals), hi = Math.max(...vals); const m = (hi - lo || 1) * 0.08; lo -= m; hi += m;
+    const x = (i) => L + (n === 1 ? 0.5 : i / (n - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const ns = "http://www.w3.org/2000/svg", svg = $("ruleSvg"); svg.innerHTML = "";
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.removeAttribute("preserveAspectRatio");
+    const el = (tag, attrs, txt) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([a, v]) => e.setAttribute(a, v)); if (txt) e.textContent = txt; svg.appendChild(e); return e; };
+    el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "#CBD3D8", "stroke-width": 1.5 });
+    el("text", { x: L, y: H - 8, "font-size": 11, fill: "#52616B" }, "la moins suspecte");
+    el("text", { x: W - R, y: H - 8, "font-size": 11, fill: "#52616B", "text-anchor": "end" }, "la plus suspecte");
+    const hline = (v, dash, color, label) => {
+      el("line", { x1: L, x2: W - R + 8, y1: y(v), y2: y(v), stroke: color, "stroke-width": dash ? 1.5 : 2, ...(dash ? { "stroke-dasharray": "5 4" } : {}) });
+      el("text", { x: W - R + 14, y: y(v) + 4, "font-size": 12, fill: color }, label);
+    };
+    if (Math.abs(y(r.previous_threshold) - y(r.new_threshold)) < 15)       // limites confondues : une seule étiquette
+      hline(r.new_threshold, false, "#1D2A33", `limite ${fmt(r.new_threshold)} (inchangée)`);
+    else {
+      hline(r.previous_threshold, true, "#52616B", `ancienne ${fmt(r.previous_threshold)}`);
+      hline(r.new_threshold, false, "#1D2A33", `nouvelle ${fmt(r.new_threshold)}`);
+    }
+    sc.forEach((v, i) => {
+      const isK = i === k - 1;
+      el("circle", { cx: x(i), cy: y(v), r: isK ? 7 : 4.5, fill: isK ? "#F2B33D" : (i >= k ? "#C8372D" : "#52616B"),
+        stroke: isK ? "#1D2A33" : "none", "stroke-width": isK ? 2 : 0 });
+    });
+    el("text", { x: x(k - 1), y: y(sc[k - 1]) - 12, "font-size": 12, "text-anchor": "middle", fill: "#1D2A33", "font-weight": 700 }, `${k}ᵉ`);
+    const above = n - k;
+    $("ruleCaption").innerHTML = `${n} pièces saines notées sous cette lumière, triées de la moins à la plus suspecte. ` +
+      `La règle conforme prend le <b>${k}ᵉ score</b> : k = ⌈(n + 1)(1 − α)⌉ = ⌈${n + 1} × ${fmt(1 - r.alpha, 2)}⌉ = ${k}. ` +
+      (above ? `${above > 1 ? `Les ${above} pièces` : "La pièce"} au-dessus (en rouge) ${above > 1 ? "seraient des fausses alertes" : "serait une fausse alerte"} : c'est la part tolérée.` : `Aucune pièce de calibration ne dépasse la limite.`);
+    const over = sc.filter((v) => v > r.previous_threshold).length;
+    if (over > n - k) $("ruleCaption").innerHTML += ` Avec l'ancienne limite, <b>${over} sur ${n}</b> auraient été rejetées à tort.`;
+    $("rule").hidden = false;
+  }
+
   async function resetCalibration() {
     const r = await api(`/calibrate/${state.category}?method=${state.method}`, { method: "DELETE" });
-    $("beforeAfter").hidden = true;
+    $("beforeAfter").hidden = true; $("rule").hidden = true;
     state.calibratedFor = null;
     state.driftFor = null;
     $("recalResult").className = "result-line";
@@ -948,8 +1294,22 @@
   $("changePart").addEventListener("click", () => $("fileInput").click());
   document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); loadExample(b.dataset.example); }));
   $("overlayRange").addEventListener("input", updateOverlay);
+  $("truthCheck").addEventListener("change", applyTruth);
 
-  bindPressedGroup("severity", "sev", (v) => { state.severity = Number(v); renderLights(); analyse(); });
+  bindPressedGroup("severity", "sev", (v) => { state.severity = Number(v); renderLights(); loadPreviews(); analyse(); });
+  $("compareBtn").addEventListener("click", () => { state.compare = !state.compare; renderCompare(); });
+  (() => {   // curseur : souris, doigt ou clavier
+    const box = $("compare"), h = $("cmpHandle");
+    const at = (e) => { const r = box.getBoundingClientRect(); setCut(((e.clientX - r.left) / r.width) * 100); };
+    box.addEventListener("pointerdown", (e) => { box.setPointerCapture(e.pointerId); at(e); h.focus({ preventScroll: true }); });
+    box.addEventListener("pointermove", (e) => { if (box.hasPointerCapture(e.pointerId)) at(e); });
+    h.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20 }[e.key];
+      if (step !== undefined) { setCut(state.cut + step); e.preventDefault(); }
+      else if (e.key === "Home" || e.key === "End") { setCut(e.key === "Home" ? 0 : 100); e.preventDefault(); }
+    });
+    setCut(50);
+  })();
   bindPressedGroup("methods", "method", (v) => { state.method = v; analyse(); });
   bindPressedGroup("alphas", "alpha", (v) => { state.alpha = Number(v); updateRecalHint(); });
   bindPressedGroup("recalSource", "source", (v) => { state.source = v; if (v === "upload") $("recalFiles").click(); updateRecalHint(); });
@@ -1001,7 +1361,200 @@
     meta.textContent = `Calculé sur ${s.run.gpu || s.run.device}, commit ${String(s.run.git_commit || "").slice(0, 8)}. Détails : results/protocol/summary/REPORT.md`;
   }
 
-  renderCategories(); renderLights(); updateRecalHint(); checkHealth(); loadStudy();
+  // ------------------------------------------------------------------ onglet « Résultats de l'étude »
+  const NAMES = { vanilla: "Modèle d'origine", instance_norm: "B2-Instance Norm", adabn: "B2-AdaBN", coral: "B2-CORAL",
+                  flatfield: "B2-Flat-field", b1: "B1", b1_coral: "B1 + B2-CORAL" };
+  const SHIFTS_FR = { brightness: "Plus sombre", contrast: "Contraste faible", gamma: "Gamma modifié",
+                      color_temperature: "Lumière jaune", shading: "Ombre sur le côté" };
+  const P = (x, d = 1) => (x === "" || x == null || Number.isNaN(+x) ? "–" : `${fmt(100 * x, d)} %`);
+  const N = (x, d = 3) => (x === "" || x == null || Number.isNaN(+x) ? "–" : fmt(+x, d));
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const methodName = (m, sel) => (m === "Vanilla" ? "Modèle d'origine" : m === sel ? `LightShift (${m})` : m);
+
+  function parseCsv(text) {
+    const rows = []; let row = [], cur = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += c;
+    }
+    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+    const [head, ...body] = rows.filter((r) => r.length > 1 || r[0] !== "");
+    return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+  }
+  async function csv(name) {
+    const r = await fetch(`/study/file/${name}`);
+    if (!r.ok) throw new Error(`${name} indisponible`);
+    return parseCsv(await r.text());
+  }
+  const table = (head, rows, opts = {}) => `<table><thead><tr>${head.map((h, i) => `<th class="${(opts.num || []).includes(i) ? "num" : ""}">${h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => r.group ? `<tr class="group"><td colspan="${head.length}">${r.group}</td></tr>`
+      : `<tr class="${r.sel ? "selected" : ""}">${r.cells.map((c, i) => `<td class="${(opts.num || []).includes(i) ? "num" : ""}">${c}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+  const src = (f) => `<p class="src">Source : <code>${f}</code></p>`;
+  const fill = (id, html) => { $(id).innerHTML = html; };
+  const missing = (id, msg) => fill(id, `<p class="pending">${msg}</p>`);
+
+  function waffle(rate) {
+    const k = Math.round(100 * rate);
+    return `<div class="waffle" role="img" aria-label="${k} sur 100">${Array.from({ length: 100 }, (_, i) => `<i class="${i < k ? "err" : ""}"></i>`).join("")}</div>`;
+  }
+
+  let etudeLoaded = false;
+  async function loadEtude() {
+    if (etudeLoaded) return; etudeLoaded = true;
+    let s = null;
+    try { s = await api("/study"); } catch { /* traité plus bas */ }
+    const sel = s && s.selected_method;
+    // 1. gaufres
+    if (s) {
+      const pick = ["Vanilla", "B3", sel].map((m) => s.test_overall.find((r) => r.method === m)).filter(Boolean);
+      fill("etWaffles", pick.map((r) => `<article class="waffle-card ${r.method === sel ? "selected" : ""}">
+        <h3>${methodName(r.method, sel)}</h3>
+        <div class="waffle-pair">
+          <div><p>100 pièces saines</p>${waffle(r.fpr)}<p class="waffle-num">${P(r.fpr)}<small>rejetées à tort</small></p></div>
+          <div><p>100 pièces abîmées</p>${waffle(1 - r.recall)}<p class="waffle-num">${P(1 - r.recall)}<small>non détectées</small></p></div>
+        </div></article>`).join(""));
+    } else missing("etWaffles", "Résultats du protocole pas encore disponibles.");
+    // 2. jalons
+    try {
+      const rep = await csv("reproduction");
+      const ok = rep.filter((r) => r.dans_tolerance === "True").length;
+      const b3 = s && s.selected_vs_b3 && s.selected_vs_b3.find((r) => r.method === sel);
+      const van = s && s.test_overall.find((r) => r.method === sel);
+      fill("etGo", table(["Jalon", "Critère du sujet", "Verdict"], [
+        { cells: ["GO/NO‑GO 1", "PatchCore reproduit sur 3 catégories à ± 1 point des valeurs publiées",
+          `<span class="verdict-chip" data-v="${ok >= 3 ? "ok" : "ko"}">${ok >= 3 ? "GO" : "NO-GO"}</span> ${ok} catégories sur ${rep.length}<small>${rep.map((r) => `${r.category} ${N(r.auroc_moyenne)} (publié ${N(r.publie_patchcore_10)}, ${(+r.ecart_points).toFixed(1).replace(".", ",")} pt)`).join(" · ")}</small>`] },
+        { cells: ["GO/NO‑GO 2", "Au moins une brique améliore la métrique cible",
+          van && van.delta_f1_ci_low > 0 ? `<span class="verdict-chip" data-v="ok">GO</span> ${esc(sel)} : ΔF1 = +${N(van.delta_f1_vs_Vanilla)} face au modèle d'origine${b3 && b3.delta_f1_vs_B3 != null ? `, +${N(b3.delta_f1_vs_B3)} face à B3` : ""}<small>intervalles à 95 % au-dessus de 0</small>` : "–"] },
+        { cells: ["GO/NO‑GO 3", "Reproduction par une équipe paire", `<span class="verdict-chip">Pas fait</span> Guide prêt : docs/REPRODUIRE.md`] },
+      ]) + src("results/protocol/summary/reproduction_patchcore.csv, study_summary.json"));
+    } catch { missing("etGo", "Fichier de reproduction indisponible."); }
+    // 4. par catégorie, 5. par lumière
+    const three = ["Vanilla", "B3", sel];
+    try {
+      const d = (await csv("by_category")).filter((r) => r.role === "test" && three.includes(r.method));
+      const cats = [...new Set(d.map((r) => r.category))];
+      fill("etCat", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1", "AUROC"], cats.flatMap((c) => [{ group: c },
+        ...three.map((m) => d.find((r) => r.category === c && r.method === m)).filter(Boolean).map((r) => ({ sel: r.method === sel,
+          cells: [methodName(r.method, sel), P(r.recall_mean), P(r.fpr_mean), N(r.f1_mean), N(r.auroc_mean)] }))]), { num: [1, 2, 3, 4] })
+        + src("results/protocol/summary/summary_by_category.csv"));
+    } catch { missing("etCat", "Fichier indisponible."); }
+    try {
+      const d = (await csv("by_shift")).filter((r) => r.role === "test" && three.includes(r.method));
+      fill("etShift", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1", "AUROC"], Object.keys(SHIFTS_FR).flatMap((sh) => [{ group: SHIFTS_FR[sh] },
+        ...three.map((m) => d.find((r) => r.shift === sh && r.method === m)).filter(Boolean).map((r) => ({ sel: r.method === sel,
+          cells: [methodName(r.method, sel), P(r.recall_mean), P(r.fpr_mean), N(r.f1_mean), N(r.auroc_mean)] }))]), { num: [1, 2, 3, 4] })
+        + src("results/protocol/summary/summary_by_shift.csv"));
+    } catch { missing("etShift", "Fichier indisponible."); }
+    // tests appariés
+    try {
+      const d = await csv("paired_tests");
+      const M = { f1: "F1", fpr: "Fausses alertes", auroc: "AUROC" };
+      const pv = (x) => (+x < 1e-3 ? "< 0,001" : N(x, 3));
+      fill("etTests", table(["Comparaison", "Mesure", "Blocs où la 1ʳᵉ fait mieux", "Écart moyen", "p (Holm)", "Verdict"], d.map((r) => {
+        const better = r.metric === "fpr" ? 1 - +r.share_better : +r.share_better;
+        const gain = r.metric === "fpr" ? +r.mean_diff < 0 : +r.mean_diff > 0;
+        const ok = +r.p_holm < 0.05 && gain;
+        return { sel: r.method === sel && r.versus === "B3", cells: [`${methodName(r.method, sel)} contre ${methodName(r.versus, sel)}`, M[r.metric] || r.metric,
+          P(better, 0), (+r.mean_diff > 0 ? "+" : "") + (r.metric === "fpr" ? P(r.mean_diff) : N(r.mean_diff)), pv(r.p_holm),
+          `<span class="verdict-chip" data-v="${ok ? "ok" : "ko"}">${ok ? "Pas le hasard" : "Non établi"}</span>`] };
+      }), { num: [2, 3, 4] }) + src("results/protocol/summary/paired_tests.csv"));
+    } catch { missing("etTests", "Fichier indisponible : relancer python -m src.protocol.analyze_protocol."); }
+    // 6. figures
+    fill("etFigs", [["fig_recall_vs_fpr", "Défauts trouvés contre fausses alertes, pour chaque méthode"],
+                    ["fig_f1_by_shift", "F1 selon la famille d'éclairage"]].map(([f, t]) =>
+      `<figure><img src="/study/file/${f}" alt="${t}" loading="lazy" onerror="this.closest('figure').hidden=true"><p class="src">${t}</p></figure>`).join(""));
+    // 7. QR4
+    try {
+      const d = await csv("qr4");
+      fill("etQr4", table(["Photos de calibration (n)", "Méthode", "Fausses alertes (moyenne)", "Fausses alertes (90ᵉ centile)", "Défauts trouvés", "Limite utilisable"],
+        d.map((r) => ({ sel: r.method === sel, cells: [r.n === "0" ? "0 (limite d'origine)" : r.n, methodName(r.method, sel), P(r.fpr_mean), P(r.fpr_p90), P(r.recall_mean), P(r.finite_share, 0)] })), { num: [0, 2, 3, 4, 5] })
+        + src("results/protocol/summary/qr4_calibration_size.csv"));
+    } catch { missing("etQr4", "Fichier indisponible."); }
+    // 8. ablations
+    try {
+      const d = await csv("ablations");
+      const T = { layers: "Couches du réseau", coreset: "Taille de la mémoire (coreset)", n_b2: "Photos cibles pour l'alignement B2",
+                  b1_families: "B1 avec une seule famille d'augmentation", b1_lofo: "B1 sans une famille d'augmentation" };
+      const groups = [...new Set(d.map((r) => r.ablation))];
+      fill("etAbl", table(["Réglage", "Variante", "AUROC", "F1", "Défauts trouvés", "Fausses alertes"], groups.flatMap((g) => [{ group: T[g] || g },
+        ...d.filter((r) => r.ablation === g).map((r) => ({ cells: [esc(r.setting), NAMES[r.variant] || r.variant, N(r.auroc), N(r.f1_b3), P(r.recall_b3), P(r.fpr_b3)] }))]), { num: [2, 3, 4, 5] })
+        + src("results/protocol/ablations/ablations_toutes_categories.csv"));
+    } catch { missing("etAbl", "Fichier indisponible."); }
+    // QR6 : anomalies logiques
+    try {
+      const d = (await csv("recall_by_defect")).filter((r) => r.logical === "True" || ["metal_nut", "transistor"].includes(r.category));
+      const g = (c, t, m, l) => { const r = d.find((x) => x.category === c && x.defect_type === t && x.method === m && x.lighting === l); return r ? P(r.recall) : "–"; };
+      const keys = [...new Map(d.map((r) => [`${r.category}/${r.defect_type}`, r])).values()];
+      const cats = [...new Set(keys.map((r) => r.category))];
+      fill("etLogic", table(["Défaut", "Nature", "Modèle d'origine, lumière d'origine", "Modèle d'origine, lumières modifiées", methodName(sel, sel) + ", lumières modifiées"],
+        cats.flatMap((c) => [{ group: c }, ...keys.filter((r) => r.category === c).sort((a, b) => (b.logical === "True") - (a.logical === "True")).map((r) => ({ sel: r.logical === "True",
+          cells: [esc(r.defect_type), r.logical === "True" ? "logique" : "aspect", g(c, r.defect_type, "Vanilla", "origine"), g(c, r.defect_type, "Vanilla", "modifié"), g(c, r.defect_type, sel, "modifié")] }))]), { num: [2, 3, 4] })
+        + src("results/protocol/summary/recall_by_defect.csv (toutes les catégories et toutes les méthodes y sont)"));
+    } catch { missing("etLogic", "Fichier indisponible : relancer python -m src.protocol.analyze_protocol."); }
+    // QR6 : flou et perspective
+    try {
+      const [by, clean] = await Promise.all([csv("qr6_by_shift"), csv("qr6_clean")]);
+      const rows = [...clean.map((r) => ({ ...r, shift: "origine" })), ...by].filter((r) => r.role === "test");
+      const meth = ["Vanilla", "B3", "B2-Instance Norm", "B2-Instance Norm+B3"];
+      const SH = { origine: "Lumière d'origine, sans décalage", blur: "Flou", perspective: "Perspective" };
+      fill("etQr6", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1", "AUROC"], Object.keys(SH).flatMap((sh) => [{ group: SH[sh] },
+        ...meth.map((m) => rows.find((r) => r.shift === sh && r.method === m)).filter(Boolean).map((r) => ({ sel: r.method === sel,
+          cells: [methodName(r.method, sel), P(r.recall_mean), P(r.fpr_mean), N(r.f1_mean), N(r.auroc_mean)] }))]), { num: [1, 2, 3, 4] })
+        + src("results/protocol_qr6/summary/"));
+    } catch { missing("etQr6", "Pas encore calculé : notebooks/qr6_kaggle.ipynb sur Kaggle (environ 40 min de GPU)."); }
+    // 9. localisation
+    try {
+      const d = await csv("pixel");
+      const vs = [...new Set(d.map((r) => r.variant))].sort((a, b) => (a === "vanilla" ? -1 : b === "vanilla" ? 1 : 0));
+      fill("etPix", table(["Méthode", "AU-PRO, lumière d'origine", "AU-PRO, lumières modifiées", "AUROC pixel, modifiées"], vs.map((v) => {
+        const c = d.find((r) => r.variant === v && r.group === "clean"), m = d.find((r) => r.variant === v && r.group === "shifted");
+        return { sel: v === "instance_norm", cells: [NAMES[v] || v, N(c && c.au_pro_mean), N(m && m.au_pro_mean), N(m && m.pixel_auroc_mean)] };
+      }), { num: [1, 2, 3] }) + src("results/protocol/summary/summary_pixel.csv"));
+    } catch { missing("etPix", "Fichier indisponible."); }
+    // 10. coûts
+    try {
+      const d = await csv("costs");
+      const hasCpu = d.some((r) => r.latency_cpu_p50_ms);
+      const ms = (x) => (x ? `${N(x, 1)} ms` : "–");
+      fill("etCost", table(["Méthode", "Temps médian (GPU)", "95 % des images sous (GPU)", ...(hasCpu ? ["Temps médian (processeur)", "95 % sous (processeur)"] : []), "Construction de la mémoire", "Mémoire"], d.map((r) => ({ sel: r.variant === "instance_norm",
+        cells: [NAMES[r.variant] || r.variant, ms(r.latency_p50_ms), ms(r.latency_p95_ms), ...(hasCpu ? [ms(r.latency_cpu_p50_ms), ms(r.latency_cpu_p95_ms)] : []), `${N(r.fit_seconds, 0)} s`, `${N(r.bank_mb, 0)} Mo`] })), { num: hasCpu ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4] })
+        + (hasCpu ? "" : `<p class="pending">Processeur pas encore mesuré : python -m src.protocol.latency_cpu (voir app/README.md).</p>`)
+        + src("results/protocol/summary/summary_costs.csv"));
+    } catch { missing("etCost", "Fichier indisponible."); }
+    // 11. MVTec AD 2
+    try {
+      const d = await csv("ad2_bootstrap");
+      const DEC = { origine: "Limite d'origine", b3_autres: "B3, autres éclairages" };
+      const V = { vanilla: "Modèle d'origine", instance_norm: "B2-Instance Norm", b1: "B1" };
+      const cell = (r) => (r ? `${P(r.value)}<small>${P(r.ci_low)} à ${P(r.ci_high)}</small>` : "–");
+      fill("etAd2", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1"], Object.keys(DEC).flatMap((dn) => [{ group: DEC[dn] },
+        ...Object.keys(V).map((v) => { const g = (m) => d.find((r) => r.decision === dn && r.variant === v && r.metric === m);
+          return g("f1") ? { sel: v === "instance_norm", cells: [V[v], cell(g("recall")), cell(g("fpr")), cell(g("f1"))] } : null; }).filter(Boolean)]), { num: [1, 2, 3] })
+        + src("results/mvtec_ad2/bootstrap.csv (tous les éclairages modifiés réunis, intervalles bootstrap à 95 %)"));
+    } catch { missing("etAd2", "Calcul en cours sur Kaggle (notebooks/mvtec_ad2_kaggle.ipynb) : les résultats s'afficheront ici."); }
+    // 12. vérification de l'application
+    try {
+      const d = await csv("verification_app");
+      const ok = d.filter((r) => r.ok === "True").length, mx = Math.max(...d.map((r) => +r.ecart_relatif));
+      fill("etVer", `<p><span class="verdict-chip" data-v="${ok === d.length ? "ok" : "ko"}">${ok === d.length ? "Vérifié" : "Écart"}</span>
+        ${ok} analyses sur ${d.length} passées par l'API donnent le score de l'étude (écart relatif maximal ${mx.toExponential(1).replace(".", ",")}).</p>` + src("results/protocol/verification_app/verification_app.csv"));
+    } catch { missing("etVer", "Pas encore lancé avec les vrais modèles : python -m src.protocol.verify_app (voir app/README.md)."); }
+  }
+
+  function showView() {
+    const v = location.hash === "#etude" ? "etude" : "banc";
+    $("view-banc").hidden = v !== "banc"; $("steps").hidden = v !== "banc"; $("categories").hidden = v !== "banc";
+    $("view-etude").hidden = v !== "etude";
+    document.querySelectorAll(".views a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    if (v === "etude") loadEtude();
+  }
+  window.addEventListener("hashchange", showView);
+
+  renderCategories(); renderLights(); updateRecalHint(); checkHealth(); loadStudy(); refreshLog(); showView();
 })();
 </script>
 </body>

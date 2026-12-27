@@ -46,3 +46,20 @@ def heatmap_overlay(rgb: np.ndarray, anomaly_map: np.ndarray, threshold: float =
     tint[:] = color
     out = rgb.astype(np.float32) * (1 - alpha) + tint * alpha
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def contour_png(mask: np.ndarray) -> bytes:
+    """PNG transparent de même taille que le masque, avec seulement le bord du vrai défaut :
+    un trait blanc fin qui épouse exactement la forme du masque MVTec."""
+    m = ((np.asarray(mask) > 127) * 255).astype(np.uint8)
+    h, w = m.shape[:2]
+    r = max(1, round(max(h, w) / 300))                      # environ 2 px une fois affiché
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    edge = cv2.subtract(cv2.dilate(m, k), cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))))
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = 255
+    out[..., 3] = edge
+    ok, buf = cv2.imencode(".png", out)
+    if not ok:
+        raise ValueError("Encodage PNG impossible")
+    return buf.tobytes()

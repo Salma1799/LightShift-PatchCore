@@ -49,6 +49,14 @@ entre graines et toutes les analyses : [`results/protocol/summary/REPORT.md`](re
 
 ![Rappel contre fausses alertes, toutes les méthodes](results/protocol/summary/fig_recall_vs_fpr.png)
 
+**Jalons GO/NO-GO du sujet**
+
+| Jalon | Critère du sujet | Verdict |
+|---|---|---|
+| GO/NO-GO 1 | PatchCore reproduit sur 3 catégories à ± 1 point des valeurs publiées | **GO** : carpet +0,1, metal_nut −0,3, transistor −0,2 point ; screw −3,9 (banque réduite à 60 % des images) — [`REPRODUCTION_PATCHCORE.md`](results/protocol/summary/REPRODUCTION_PATCHCORE.md) |
+| GO/NO-GO 2 | Au moins une brique améliore la métrique cible | **GO** : B2-Instance Norm + B3, ΔF1 = +0,056 face à Vanilla et +0,026 face à B3 seul, intervalles au-dessus de 0 |
+| GO/NO-GO 3 | Reproduction par une équipe paire | **Pas fait** : le guide est prêt ([`docs/REPRODUIRE.md`](docs/REPRODUIRE.md)) |
+
 Ce qu'il faut retenir :
 
 - **Le problème est surtout la limite (QR2).** L'AUROC de Vanilla ne baisse que de 0,003 à 0,029 selon la
@@ -58,8 +66,13 @@ Ce qu'il faut retenir :
   93,1 % (−5,8 points face à Vanilla). Son gain sur B3 seul est établi : ΔF1 = +0,026 [0,022 ; 0,030].
 - **QR1** : la dérive des statistiques de canal est corrélée à la baisse (ρ = 0,53 pour le F1, 0,41 pour l'AUROC).
 - **Localisation** : AU-PRO de Vanilla 0,946 → 0,920 sous éclairage modifié ; CORAL et B1 + CORAL gardent 0,943 à 0,945.
-- **QR4** : 5 images de calibration donnent une limite infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50
-  pour B3 seul, 0,21 pour la méthode retenue.
+- **QR4** : sans recalibrer (n = 0), la méthode retenue garde 38 % de FPR ; 1 à 5 images donnent une limite
+  infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50 pour B3 seul, 0,21 pour la méthode retenue.
+- **Tests appariés** (Wilcoxon sur les 180 blocs, correction de Holm) : les 8 écarts testés, dont le gain de la
+  méthode retenue sur B3 (F1 meilleur dans 71 % des blocs, FPR plus bas dans 86 %), ont p < 0,001.
+- **QR6, anomalies logiques** : l'hypothèse H9 est réfutée ; l'écrou retourné reste trouvé à 100 %, le transistor
+  déplacé à 91,4 % contre 93,4 % pour les autres défauts du transistor. Flou et perspective :
+  `notebooks/qr6_kaggle.ipynb` (hypothèse H8, écrite avant le calcul).
 - **Limite de B3** : calibrée sous l'intensité 1 puis utilisée sous l'intensité 3, B3 atteint 0,87 de FPR (0,23 si
   on recalibre) : il faut recalibrer à chaque changement de lumière.
 - **Résultats défavorables** : AdaBN dégrade les résultats ; Flat-field n'aide pas et coûte +24 % de latence ;
@@ -69,8 +82,12 @@ Ce qu'il faut retenir :
   gain sur la validation diminue (+0,023 → +0,013) mais reste positif.
 - **Coûts** : environ 38 ms par image (p95 40 ms) pour toutes les variantes sauf Flat-field ; B1 coûte
   ×3 à la construction (184 s contre 62 s), rien à l'inférence.
-- **Hypothèses écrites avant** ([`docs/HYPOTHESES.md`](docs/HYPOTHESES.md)) : une partie est confirmée, d'autres sont
-  réfutées (par exemple B3 seul ne tient pas α, et 20 images de calibration ne suffisent pas à le stabiliser) ; elles sont gardées telles quelles.
+- **Hypothèses écrites avant** : verdict à la fin de [`docs/HYPOTHESES.md`](docs/HYPOTHESES.md) — 4 confirmées,
+  2 confirmées ou réfutées en partie, 3 réfutées (par exemple B3 seul ne tient pas α, et 20 images de calibration ne
+  suffisent pas à le stabiliser), 1 non tranchée. Le tableau d'origine n'a pas été modifié.
+- **Ablations** (validation, 4 catégories) : [`results/protocol/ablations/ABLATIONS_TOUTES_CATEGORIES.md`](results/protocol/ablations/ABLATIONS_TOUTES_CATEGORIES.md).
+  Les couches 2 + 3 réunies classent mieux que chacune seule ; la taille du coreset change peu Vanilla, alors que B1
+  gagne 2 à 3 points d'AUROC à 10 et 25 % ; CORAL a besoin d'environ 20 images cibles pour dépasser Vanilla.
 
 Référence historique (baseline anomalib, seuils non indépendants) : AUROC image moyenne
 0,951 sous ombrage et 0,951 sous température de couleur, contre 0,983 sous variation de
@@ -100,6 +117,18 @@ python -m src.protocol.splits --verify
 python -m src.protocol.run_protocol --artifacts
 python -m src.protocol.analyze_protocol
 python -m src.protocol.ablations
+
+# QR6 : flou et perspective (même protocole), repris dans la section 16 du rapport principal
+python -m src.protocol.run_protocol --seeds 42 --shifts blur perspective --variants instance_norm --b1-variants --out results/protocol_qr6
+python -m src.protocol.analyze_protocol --results results/protocol_qr6 && python -m src.protocol.analyze_protocol
+
+# QR5 sur processeur, avec les vrais modèles (repris dans le tableau des coûts)
+python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection
+
+# Suivi MLflow : un run par méthode et par graine (réglages, métriques, figures, commit du calcul)
+pip install mlflow
+python -m src.protocol.mlflow_log                          # → mlruns/ (refait depuis results/ à chaque lancement)
+mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db   # http://localhost:5000
 
 # Application sur les modèles de l'étude
 MODEL_BACKEND=protocol MVTEC_ROOT=data/raw/mvtec_anomaly_detection python -m uvicorn app.api.main:app
@@ -134,7 +163,9 @@ notebooks/protocole_colab.ipynb    exécution complète sur Google Colab (GPU gr
 notebooks/protocole_kaggle.ipynb   exécution complète sur Kaggle
 app/                         API FastAPI + interface web (membre 3)
 tests/                       tests de l'application et du protocole
-docs/                        protocole, hypothèses, reproduction, réponses à l'évaluation, baseline, contrat d'API, vidéo
+docs/                        protocole, données (DONNEES.md), journal d'expériences (JOURNAL.md), hypothèses,
+                             MVTec AD 2, reproduction, réponses à l'évaluation, baseline, contrat d'API, vidéo
+notebooks/mvtec_ad2_kaggle.ipynb   validation sous vrais éclairages (MVTec AD 2) sur Kaggle
 ```
 
 ## Limites

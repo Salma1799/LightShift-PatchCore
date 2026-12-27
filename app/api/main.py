@@ -13,16 +13,18 @@ from collections import deque
 from pathlib import Path
 from typing import Optional
 
+import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 
 from app import config
 from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, DriftSeries, ErrorResponse,
                              HealthResponse, PredictResponse)
-from app.core.conformal import conformal_threshold, is_anomaly, min_calibration_size
-from app.core.imaging import InvalidImageError, decode_image, encode_png_base64, heatmap_overlay
-from app.core import mvtec
+from app.core.conformal import conformal_rank, conformal_threshold, is_anomaly, min_calibration_size
+from app.core.imaging import InvalidImageError, contour_png, decode_image, encode_png_base64, heatmap_overlay
+from app.core import mvtec, study_files
+from app.core.history import InspectionLog, group_inspections, summarize
 from app.core.lighting import apply_lighting_shift
 from app.core.thresholds import ThresholdStore
 from app.models.examples import draw_part
@@ -78,6 +80,7 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
     if hasattr(model, "warm_up") and os.getenv("WARM_UP", "1") == "1":   # évite qu'une première analyse lente fausse la latence p95
         threading.Thread(target=model.warm_up, args=(config.CATEGORIES, config.METHODS), daemon=True).start()
     store = ThresholdStore(state_dir or config.STATE_DIR)
+    log = InspectionLog(state_dir or config.STATE_DIR)
     metrics = Metrics()
 
     api = FastAPI(
@@ -176,6 +179,19 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         return Response(content=png, media_type="image/png",
                         headers={"X-Example-Source": "synthetic", "X-Example-Name": "", "X-Example-Defect": ""})
 
+    @api.get("/examples/{category}/contour", responses={200: {"content": {"image/png": {}}}, 404: {"model": ErrorResponse}})
+    def example_contour(category: str, name: str):
+        """Contour du vrai défaut d'une photo MVTec renvoyée par /examples (nom lu dans X-Example-Name),
+        en PNG transparent à superposer. Sert à voir si la carte de chaleur tombe au bon endroit."""
+        check_category(category)
+        path = mvtec.mask_for(category, name)
+        if path is None:
+            raise HTTPException(404, f"Pas de masque de défaut pour « {name} ».")
+        mask = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        if mask is None:
+            raise HTTPException(404, f"Masque illisible : {path.name}")
+        return Response(content=contour_png(mask), media_type="image/png")
+
     @api.get("/health", response_model=HealthResponse)
     def health():
         ready = model.is_ready()
@@ -193,6 +209,10 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         method: str = Form("baseline", description="baseline, b3 ou lightshift"),
         shift: Optional[str] = Form(None, description="Optionnel : simuler un éclairage (démo)"),
         severity: int = Form(1, description="Niveau du changement d'éclairage : 1, 2 ou 3"),
+        inspection_id: Optional[str] = Form(None, description="Optionnel : regroupe dans l'historique les "
+                                                               "analyses d'une même pièce par plusieurs méthodes"),
+        truth: Optional[str] = Form(None, description="Optionnel : 'normal' ou 'anomaly' si la vérité est connue "
+                                                      "(pièce d'exemple) ; sert à compter les erreurs dans l'historique"),
     ):
         check_category(category)
         check_method(method)
@@ -200,6 +220,8 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             raise HTTPException(422, f"Shift inconnu '{shift}'. Valeurs : {config.SHIFTS}")
         if severity not in config.SEVERITIES:
             raise HTTPException(422, f"Sévérité invalide {severity}. Valeurs : {config.SEVERITIES}")
+        if truth not in (None, "", "normal", "anomaly"):
+            raise HTTPException(422, "truth doit valoir 'normal' ou 'anomaly'.")
 
         rgb = await read_image(image)
         condition = (shift, severity) if shift is not None else CLEAN
@@ -216,6 +238,12 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
         threshold, source = current_threshold(category, method, condition)
         decision = "anomaly" if is_anomaly(pred.score, threshold) else "normal"
         metrics.record_prediction(decision, elapsed_ms)
+        saved = store.get(model.name, method, category) if source == "calibrated" else None
+        log.add(inspection_id=(inspection_id or "")[:64], category=category, method=method,
+                lighting=shift or "origine", severity=severity if shift else "", score=round(pred.score, 6),
+                threshold=round(threshold, 6), threshold_source=source,
+                calibrated_at=saved["calibrated_at"] if saved else "", decision=decision, truth=truth or "",
+                image_name=(image.filename or "")[:120], model_version=model.version)
 
         return PredictResponse(
             category=category, method=method, score=round(pred.score, 6),
@@ -227,6 +255,22 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             inference_time_ms=round(elapsed_ms, 2),
             model_backend=model.name, model_version=model.version,
         )
+
+    @api.post("/preview", responses=ERRORS)
+    async def preview(
+        image: UploadFile = File(..., description="Image PNG ou JPG"),
+        severity: int = Form(2, description="Niveau du changement d'éclairage : 1, 2 ou 3"),
+        size: int = Form(144, description="Côté des vignettes, en pixels"),
+    ):
+        """Vignettes de la pièce sous chaque éclairage (sans modèle, instantané). Même transformation que
+        les expériences : image ramenée à 256 × 256, puis changement d'éclairage, puis réduction."""
+        if severity not in config.SEVERITIES:
+            raise HTTPException(422, f"Sévérité invalide {severity}. Valeurs : {config.SEVERITIES}")
+        size = max(48, min(int(size), 256))
+        rgb = cv2.resize(await read_image(image), (256, 256), interpolation=cv2.INTER_AREA)
+        thumb = lambda x: encode_png_base64(cv2.resize(x, (size, size), interpolation=cv2.INTER_AREA))
+        return {"severity": severity, "previews": {"normal": thumb(rgb),
+                **{s: thumb(apply_lighting_shift(rgb, s, severity)) for s in config.SHIFTS}}}
 
     @api.post("/calibrate", response_model=CalibrateResponse, responses=ERRORS)
     async def calibrate(
@@ -274,6 +318,7 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             category=category, method=method, n_images=len(scores), alpha=alpha,
             new_threshold=round(new_threshold, 6), previous_threshold=round(previous, 6),
             scores_min=round(min(scores), 6), scores_max=round(max(scores), 6),
+            scores=[round(x, 6) for x in sorted(scores)], rank=conformal_rank(len(scores), alpha),
             calibrated_at=entry["calibrated_at"],
             note=("Garantie : FPR <= alpha en moyenne si les futures images normales viennent du même "
                   "éclairage que ces images. Aucune garantie sur le rappel des défauts."),
@@ -329,6 +374,32 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
                                      "notebooks/protocole_kaggle.ipynb puis placez results/protocol/ dans le dépôt.")
         import json
         return json.loads(path.read_text(encoding="utf-8"))
+
+    @api.get("/study/file/{name}", responses={200: {"content": {"text/csv": {}, "image/png": {}}}, 404: {"model": ErrorResponse}})
+    def study_file(name: str):
+        """Un fichier de résultats de la liste app/core/study_files.py (CSV ou figure PNG)."""
+        path = study_files.path_of(name)
+        if path is None:
+            raise HTTPException(404, f"Fichier de résultats « {name} » indisponible.")
+        media = "image/png" if path.suffix == ".png" else "text/csv; charset=utf-8"
+        return FileResponse(path, media_type=media)
+
+    @api.get("/history")
+    def history(limit: int = 30):
+        """Historique des inspections : les dernières pièces (toutes méthodes regroupées) et, par méthode, les
+        rejets, fausses alertes et défauts manqués (quand la vérité est connue)."""
+        rows = log.rows()
+        return {"total_predictions": len(rows), "summary": summarize(rows),
+                "inspections": group_inspections(rows, max(1, min(int(limit), 500)))}
+
+    @api.get("/history/export.csv", response_class=PlainTextResponse)
+    def history_csv():
+        return PlainTextResponse(log.csv_text(), media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": "attachment; filename=historique_inspections.csv"})
+
+    @api.delete("/history")
+    def history_clear():
+        return {"removed": log.clear()}
 
     @api.get("/metrics")
     def get_metrics():

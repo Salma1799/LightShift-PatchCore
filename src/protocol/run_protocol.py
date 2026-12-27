@@ -30,7 +30,7 @@ import pandas as pd
 import torch
 
 from src.protocol.config import REPO_ROOT, condition_name, conditions, load_config
-from src.protocol.data import apply_shift_rgb, load_mask, load_rgb
+from src.protocol.data import apply_geometry_mask, apply_shift_rgb, load_mask, load_rgb
 from src.protocol.metrics import au_pro, pixel_auroc
 from src.protocol.patchcore import ALIGNMENT, NEEDS_ADAPTATION, FeatureExtractor, build_models
 from src.protocol.splits import build_split, read_split, split_fingerprint, split_path, write_split
@@ -126,6 +126,7 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
     for cond in conds:
         t1 = time.perf_counter()
         shifted = {role: [apply_shift_rgb(im, *cond) for im in imgs[role]] for role in ("adapt", "calibration", "validation", "test")}
+        cmasks = {role: np.stack([apply_geometry_mask(m, *cond) for m in masks[role]]) for role in ("validation", "test")}
         if drift_out is not None:
             drift_out.extend(drift_rows(ref_stats, extractor.channel_stats(shifted["calibration"]), extractor.layers,
                                         {"seed": seed, "category": category, "condition": condition_name(*cond),
@@ -146,8 +147,8 @@ def run_category(cfg, seed, category, conds, variants, extractor, out_rows, pixe
                 emit(by_role[role], s, v, "adapted", cond, role)
                 pixel_rows.append({"seed": seed, "category": category, "condition": condition_name(*cond),
                                    "shift": cond[0] or "none", "severity": cond[1] or 0, "variant": v, "role": role,
-                                   "au_pro": au_pro(masks[role], maps, cfg["statistics"].get("au_pro_fpr_limit", 0.3)),
-                                   "pixel_auroc": pixel_auroc(masks[role], maps), "adapt_seconds": adapt_s,
+                                   "au_pro": au_pro(cmasks[role], maps, cfg["statistics"].get("au_pro_fpr_limit", 0.3)),
+                                   "pixel_auroc": pixel_auroc(cmasks[role], maps), "adapt_seconds": adapt_s,
                                    "calibration_seconds": calib_s, "n_calibration": len(shifted["calibration"])})
         log(f"  [{category}] {condition_name(*cond):22s} {time.perf_counter() - t1:5.1f} s")
 
@@ -199,7 +200,10 @@ def main(argv=None):
     ap.add_argument("--seeds", type=int, nargs="*")
     ap.add_argument("--categories", nargs="*")
     ap.add_argument("--variants", nargs="*", help="variantes B2 (Vanilla est toujours incluse)")
+    ap.add_argument("--b1-variants", nargs="*", help="variantes B1 (par défaut celles de la configuration ; rien = aucune)")
     ap.add_argument("--severities", type=int, nargs="*")
+    ap.add_argument("--shifts", nargs="*", help="familles de décalage (par défaut celles de la configuration), "
+                                                "ex. blur perspective pour QR6")
     ap.add_argument("--quick", action="store_true", help="1 graine et sévérité 3 uniquement")
     ap.add_argument("--artifacts", action="store_true", help="sauvegarder les banques pour l'application")
     ap.add_argument("--device")
@@ -215,10 +219,14 @@ def main(argv=None):
         overrides["splits.seeds"] = args.seeds
     if args.severities:
         overrides["shifts.severities"] = args.severities
+    if args.shifts:
+        overrides["shifts.names"] = args.shifts
     if args.categories:
         overrides["data.categories"] = args.categories
     if args.variants:
         overrides["b2.variants"] = args.variants
+    if args.b1_variants is not None:
+        overrides["b1.variants"] = args.b1_variants
     if args.out:
         overrides["output.dir"] = args.out
     cfg = load_config(args.config, overrides)

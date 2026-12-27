@@ -62,6 +62,18 @@ def pick(category: str, kind: str, seed: int, defect: Optional[str] = None) -> P
     return pool[seed % len(pool)]
 
 
+def mask_for(category: str, name: str) -> Optional[Path]:
+    """Masque du vrai défaut d'une photo d'exemple, d'après son nom renvoyé par /examples
+    (ex. 'screw/test/scratch_head/012.png' -> screw/ground_truth/scratch_head/012_mask.png).
+    None pour une pièce saine, un nom inattendu ou un masque absent."""
+    parts = Path(name).parts
+    if (len(parts) != 4 or parts[0] != category or parts[1] != "test" or parts[2] == "good"
+            or any(x in ("", ".", "..") for x in parts) or Path(parts[3]).suffix.lower() not in EXTENSIONS):
+        return None
+    path = config.MVTEC_ROOT / category / "ground_truth" / parts[2] / f"{Path(parts[3]).stem}_mask.png"
+    return path if path.is_file() else None
+
+
 def label(path: Path) -> str:
     """Ex. 'screw/test/scratch_head/012.png'."""
     try:

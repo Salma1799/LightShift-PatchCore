@@ -37,3 +37,7 @@ app_state/
 
 # Artefacts du protocole (≈ 1 Go par graine) : partagés en zip, pas dans git
 results/protocol/artifacts/
+
+# suivi MLflow : reconstruit par python -m src.protocol.mlflow_log
+mlruns/
+mlflow.db

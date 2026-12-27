@@ -75,3 +75,22 @@ def test_calibration_pool_never_repeats_a_photo(fake_mvtec, tmp_path, monkeypatc
     assert c.get("/examples/screw", params={"kind": "calibration", "seed": 4}).status_code == 200
     r = c.get("/examples/screw", params={"kind": "calibration", "seed": 5})
     assert r.status_code == 404 and "5 photos" in r.json()["detail"]
+
+
+def test_contour_of_true_defect(fake_mvtec, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.config.EXAMPLES_SOURCE", "mvtec")
+    gt = fake_mvtec / "screw" / "ground_truth" / "scratch_head"
+    gt.mkdir(parents=True)
+    m = np.zeros((64, 64), np.uint8); m[20:40, 10:30] = 255
+    cv2.imwrite(str(gt / "001_mask.png"), m)
+    c = TestClient(create_app(backend="mock", state_dir=tmp_path))
+    r = c.get("/examples/screw/contour", params={"name": "screw/test/scratch_head/001.png"})
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    img = cv2.imdecode(np.frombuffer(r.content, np.uint8), cv2.IMREAD_UNCHANGED)
+    assert img.shape == (64, 64, 4)                          # même taille que la photo, avec transparence
+    alpha = img[..., 3]
+    assert alpha[30, 20] == 0 and alpha[5, 5] == 0           # intérieur et fond transparents
+    assert alpha[20, 20] > 0                                 # le trait suit le bord du défaut
+    for bad in ["screw/test/good/001.png", "screw/test/scratch_head/002.png",   # pièce saine, masque absent
+                "screw/test/../../x/001.png", "metal_nut/test/scratch_head/001.png"]:
+        assert c.get("/examples/screw/contour", params={"name": bad}).status_code == 404
