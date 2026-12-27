@@ -729,6 +729,12 @@
     <div class="panel"><div class="table-scroll" id="etCost"><p class="pending">Chargement…</p></div></div>
   </section>
 
+  <section aria-labelledby="etCmpTitle">
+    <h2 id="etCmpTitle">Face aux autres méthodes : DUA et STFPM</h2>
+    <p class="hint">Comparaisons demandées par le sujet : une méthode d'adaptation récente (DUA, CVPR 2022) et un modèle de nature différente (STFPM, élève-professeur). Graine 42, mêmes images, lumières modifiées.</p>
+    <div class="panel"><div class="table-scroll" id="etCmp"><p class="pending">Chargement…</p></div></div>
+  </section>
+
   <section aria-labelledby="etAd2Title">
     <h2 id="etAd2Title">De vraies photos sous plusieurs lumières : MVTec AD 2</h2>
     <p class="hint">Banque et limite apprises sous la lumière normale, jamais réglées sur ces images (protocole figé avant le calcul : docs/MVTEC_AD2.md).</p>
@@ -1553,6 +1559,19 @@
         + (hasCpu ? "" : `<p class="pending">Processeur pas encore mesuré : python -m src.protocol.latency_cpu (voir app/README.md).</p>`)
         + src("results/protocol/summary/summary_costs.csv"));
     } catch { missing("etCost", "Fichier indisponible."); }
+    // comparaisons DUA / STFPM
+    try {
+      const [d, t] = await Promise.all([csv("comparaisons"), csv("comparaisons_auroc")]);
+      const au = Object.fromEntries(t.map((r) => [r.method, r.auroc_mean]));
+      const NM = { "B2-DUA": "DUA", "B2-DUA+B3": "DUA + B3", "STFPM": "STFPM", "STFPM+B3": "STFPM + B3" };
+      const keep = ["Vanilla", "B3", sel, "B2-DUA", "B2-DUA+B3", "STFPM", "STFPM+B3"];
+      const ci = (r, k) => `${P(r[k])}<small>${P(r[k + "_ci_low"])} à ${P(r[k + "_ci_high"])}</small>`;
+      fill("etCmp", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1", "AUROC", "F1 face au modèle d'origine"],
+        keep.map((m) => d.find((r) => r.method === m)).filter(Boolean).map((r) => ({ sel: r.method === sel,
+          cells: [NM[r.method] || methodName(r.method, sel), ci(r, "recall"), ci(r, "fpr"), N(r.f1), N(au[r.method]),
+            r.delta_f1_vs_Vanilla ? (+r.delta_f1_vs_Vanilla > 0 ? "+" : "") + N(r.delta_f1_vs_Vanilla) : "–"] })), { num: [1, 2, 3, 4, 5] })
+        + src("results/comparaisons/ (graine 42, intervalles bootstrap à 95 %)"));
+    } catch { missing("etCmp", "Calcul pas encore fait : notebooks/comparaisons_kaggle.ipynb."); }
     // 11. MVTec AD 2
     try {
       const d = await csv("ad2_bootstrap");

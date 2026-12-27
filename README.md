@@ -72,6 +72,9 @@ Ce qu'il faut retenir :
   infinie ; à n = 20, le 90ᵉ centile du FPR reste à 0,50 pour B3 seul, 0,21 pour la méthode retenue.
 - **Tests appariés** (Wilcoxon sur les 180 blocs, correction de Holm) : les 8 écarts testés, dont le gain de la
   méthode retenue sur B3 (F1 meilleur dans 71 % des blocs, FPR plus bas dans 86 %), ont p < 0,001.
+- **Comparaisons du sujet (§4.3)**, graine 42 : la méthode retenue (F1 0,938) dépasse DUA, méthode d'adaptation
+  récente (0,885 ; 0,820 avec B3), et STFPM, modèle élève-professeur (0,785 ; 0,655 avec B3), intervalles hors de 0
+  (`results/comparaisons/COMPARAISONS.md`).
 - **QR6, anomalies logiques** : l'hypothèse H9 est réfutée ; l'écrou retourné reste trouvé à 100 %, le transistor
   déplacé à 91,4 % contre 93,4 % pour les autres défauts du transistor. Flou et perspective :
   `notebooks/qr6_kaggle.ipynb` (hypothèse H8, écrite avant le calcul).

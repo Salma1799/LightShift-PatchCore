@@ -89,7 +89,8 @@ gradients spatiaux, présentée comme exploratoire.
 - Éclairages synthétiques dans l'étude principale. Sous éclairage réel (MVTec AD 2, 2 catégories, 1 graine), nos
   briques n'aident pas et B2-Instance Norm dégrade le F1 (−0,113) : résultat défavorable rapporté tel quel
   (`docs/MVTEC_AD2.md`).
-- Comparaisons DUA (adaptation récente) et STFPM (autre nature de modèle) sur une seule graine ; pas d'adaptateur B4 (optionnel).
+- Comparaisons DUA (adaptation récente) et STFPM (autre nature de modèle) sur une seule graine : la méthode retenue les dépasse
+  toutes les deux ; pas d'adaptateur B4 (optionnel).
 - Les augmentations de B1 ressemblent aux éclairages testés : seule l'ablation sans la famille testée mesure une vraie invariance.
 - Les graines font varier à la fois le découpage et le coreset.
 - Les intervalles bootstrap gardent les limites fixes : la variabilité due à la calibration est

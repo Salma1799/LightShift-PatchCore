@@ -79,6 +79,13 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
   `notebooks/qr6_kaggle.ipynb`.
 - `src.protocol.latency_cpu` : latence sur processeur avec les artefacts de l'étude, ajoutée au tableau des coûts.
 
+## 27 décembre 2026 (soir) : comparaisons DUA et STFPM
+
+- Calcul sur Kaggle (GPU T4) : DUA 34 min, STFPM 12 min (100 époques) ; résultats dans `results/protocol_dua/`, `results/stfpm/` et
+  `results/comparaisons/`.
+- La méthode retenue dépasse DUA (ΔF1 −0,054 pour DUA, −0,118 pour DUA + B3, face à elle) et STFPM (−0,153 ; −0,283 avec B3),
+  intervalles bootstrap hors de 0.
+
 ## 27 décembre 2026 (soir) : extension à 3 nouvelles catégories
 
 - Hypothèse H10 écrite **avant** le calcul (`docs/HYPOTHESES.md`) : bottle, tile, wood, graine 42, méthode figée
