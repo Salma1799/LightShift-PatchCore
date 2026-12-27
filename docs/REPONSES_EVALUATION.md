@@ -28,7 +28,7 @@ limite de B3 quand la lumière continue de dériver) sont dans `REPORT.md`.
 | Recalibrer sur des images normales distinctes | B3 = calibration conforme sur la partition `calibration`, éclairée comme la condition cible. Jamais d'image de test dans le calcul | `src/protocol/conformal.py`, `docs/PROTOCOLE.md` §4 |
 | Fournir la version B3 et ses résultats (le README ne décrit que la baseline) | B3 est évalué sur toutes les conditions, avec rappel, FPR, F1 et intervalles ; il est aussi une méthode de l'interface (même modèle, limite recalculée) | `REPORT.md` §2–3, `/study`, bouton « B3 » |
 | F1 historique non indépendant | Il est conservé uniquement comme référence historique, signalé comme tel. Les F1 du protocole sont calculés sur un test jamais utilisé pour fixer une limite ni choisir une méthode | `docs/BASELINE.md`, `REPORT.md` |
-| Seulement 3 catégories d'objets | Ajout d'une **texture**, carpet (4 catégories). Résultats par catégorie dans `summary_by_category.csv` ; autres catégories possibles en une ligne de `configs/protocol.yaml` | `configs/protocol.yaml`, `REPORT.md` |
+| Seulement 3 catégories d'objets | Ajout d'une **texture**, carpet (4 catégories). Résultats par catégorie dans `summary_by_category.csv` ; extension à bottle, tile et wood avec la méthode figée : gain confirmé (H10) | `configs/protocol.yaml`, `REPORT.md` §17 |
 | Répétitions, intervalles et résultats B3 à expliciter | 3 graines (42, 123, 456), moyenne ± écart-type, bootstrap apparié à 95 % (2000 tirages) sur les mêmes images pour toutes les méthodes | `REPORT.md` §2–4 |
 
 ## Prochaines étapes demandées

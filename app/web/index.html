@@ -729,6 +729,12 @@
     <div class="panel"><div class="table-scroll" id="etCost"><p class="pending">Chargement…</p></div></div>
   </section>
 
+  <section aria-labelledby="etExtraTitle">
+    <h2 id="etExtraTitle">Et sur d'autres pièces ?</h2>
+    <p class="hint">Méthode figée (aucun nouveau réglage), testée sur trois catégories jamais utilisées dans l'étude. Graine 42, lumières modifiées (hypothèse H10).</p>
+    <div class="panel"><div class="table-scroll" id="etExtra"><p class="pending">Chargement…</p></div></div>
+  </section>
+
   <section aria-labelledby="etCmpTitle">
     <h2 id="etCmpTitle">Face aux autres méthodes : DUA et STFPM</h2>
     <p class="hint">Comparaisons demandées par le sujet : une méthode d'adaptation récente (DUA, CVPR 2022) et un modèle de nature différente (STFPM, élève-professeur). Graine 42, mêmes images, lumières modifiées.</p>
@@ -1559,6 +1565,16 @@
         + (hasCpu ? "" : `<p class="pending">Processeur pas encore mesuré : python -m src.protocol.latency_cpu (voir app/README.md).</p>`)
         + src("results/protocol/summary/summary_costs.csv"));
     } catch { missing("etCost", "Fichier indisponible."); }
+    // nouvelles catégories (méthode figée)
+    try {
+      const d = (await csv("extra_by_category")).filter((r) => r.role === "test" && three.includes(r.method));
+      const cats = [...new Set(d.map((r) => r.category))];
+      const CN = { bottle: "Bouteille (bottle)", tile: "Carrelage (tile)", wood: "Bois (wood)" };
+      fill("etExtra", table(["Méthode", "Défauts trouvés", "Fausses alertes", "F1", "AUROC"], cats.flatMap((c) => [{ group: CN[c] || c },
+        ...three.map((m) => d.find((r) => r.category === c && r.method === m)).filter(Boolean).map((r) => ({ sel: r.method === sel,
+          cells: [methodName(r.method, sel), P(r.recall_mean), P(r.fpr_mean), N(r.f1_mean), N(r.auroc_mean)] }))]), { num: [1, 2, 3, 4] })
+        + src("results/protocol_extra/summary/summary_by_category.csv"));
+    } catch { missing("etExtra", "Calcul pas encore fait : notebooks/categories_kaggle.ipynb."); }
     // comparaisons DUA / STFPM
     try {
       const [d, t] = await Promise.all([csv("comparaisons"), csv("comparaisons_auroc")]);

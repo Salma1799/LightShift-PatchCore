@@ -75,6 +75,8 @@ Ce qu'il faut retenir :
 - **Comparaisons du sujet (§4.3)**, graine 42 : la méthode retenue (F1 0,938) dépasse DUA, méthode d'adaptation
   récente (0,885 ; 0,820 avec B3), et STFPM, modèle élève-professeur (0,785 ; 0,655 avec B3), intervalles hors de 0
   (`results/comparaisons/COMPARAISONS.md`).
+- **Généralisation** (méthode figée, sans nouveau réglage) sur bottle, tile et wood, jamais utilisées : FPR 0,701 → 0,090,
+  F1 0,978 contre 0,953 pour B3 seul (ΔF1 +0,025 [+0,019 ; +0,031]) ; H10 non réfutée.
 - **QR6, anomalies logiques** : l'hypothèse H9 est réfutée ; l'écrou retourné reste trouvé à 100 %, le transistor
   déplacé à 91,4 % contre 93,4 % pour les autres défauts du transistor. **Flou et perspective** (graine 42) : ces
   décalages cassent le classement (AUROC de Vanilla 0,989 → 0,774 sous flou, 0,893 sous perspective) ; Instance Norm aide quand

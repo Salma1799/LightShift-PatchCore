@@ -375,7 +375,35 @@ Graine 42, même protocole, deux décalages qui ne touchent pas la lumière (`re
 
 ## 17. Et sur d'autres catégories ? (méthode figée, hypothèse H10)
 
-Pas encore calculé : `notebooks/categories_kaggle.ipynb` (bottle, tile, wood, graine 42, méthode figée).
+Catégories jamais utilisées dans l'étude : bottle, tile, wood ; graine 42 ; méthode B2-Instance Norm+B3 imposée (aucun nouveau réglage) ; test, éclairages modifiés.
+
+| Méthode | Rappel | FPR | F1 | AUROC |
+|---|---|---|---|---|
+| Vanilla | 0.999 | 0.701 | 0.897 | 0.985 |
+| B3 | 0.975 | 0.205 | 0.953 | 0.985 |
+| B2-Instance Norm | 0.984 | 0.229 | 0.959 | 0.990 |
+| B2-Instance Norm+B3 | 0.984 | 0.090 | 0.978 | 0.990 |
+
+B2-Instance Norm+B3 face à B3 (bootstrap apparié à 95 %) : ΔF1 = +0.025 [+0.019 ; +0.031], ΔFPR = -0.114 [-0.138 ; -0.090].
+
+Par catégorie :
+
+| Catégorie | Méthode | Rappel | FPR | F1 | AUROC |
+|---|---|---|---|---|---|
+| bottle | B2-Instance Norm | 1.000 | 0.352 | 0.950 | 1.000 |
+| tile | B2-Instance Norm | 1.000 | 0.038 | 0.993 | 1.000 |
+| wood | B2-Instance Norm | 0.953 | 0.297 | 0.933 | 0.969 |
+| bottle | B2-Instance Norm+B3 | 1.000 | 0.000 | 1.000 | 1.000 |
+| tile | B2-Instance Norm+B3 | 0.999 | 0.035 | 0.993 | 1.000 |
+| wood | B2-Instance Norm+B3 | 0.952 | 0.236 | 0.941 | 0.969 |
+| bottle | B3 | 0.933 | 0.062 | 0.946 | 0.972 |
+| tile | B3 | 1.000 | 0.116 | 0.978 | 1.000 |
+| wood | B3 | 0.991 | 0.436 | 0.934 | 0.984 |
+| bottle | Vanilla | 1.000 | 0.895 | 0.877 | 0.972 |
+| tile | Vanilla | 1.000 | 0.617 | 0.898 | 1.000 |
+| wood | Vanilla | 0.997 | 0.590 | 0.917 | 0.984 |
+
+**H10 : non réfutée** (critère : F1 ≥ B3, F1 > Vanilla et FPR < B3, catégories réunies).
 
 ## Limites
 

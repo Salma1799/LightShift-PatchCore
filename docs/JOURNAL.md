@@ -79,6 +79,12 @@ Même code pour les trois calculs (commit `d3cd892`), GPU Tesla T4, 16 éclairag
   `notebooks/qr6_kaggle.ipynb`.
 - `src.protocol.latency_cpu` : latence sur processeur avec les artefacts de l'étude, ajoutée au tableau des coûts.
 
+## 27 décembre 2026 (soir) : généralisation à bottle, tile et wood
+
+- Calcul sur Kaggle (GPU T4, graine 42, méthode figée) ; résultats dans `results/protocol_extra/`, partitions dans
+  `data/splits/seed_42/{bottle,tile,wood}.csv`, repris en section 17 de `REPORT.md`.
+- H10 non réfutée : F1 0,978 (B3 seul 0,953, Vanilla 0,897), FPR 0,090 (Vanilla 0,701) ; ΔF1 face à B3 +0,025 [+0,019 ; +0,031].
+
 ## 27 décembre 2026 (soir) : QR6, flou et perspective
 
 - Calcul sur Kaggle (GPU T4, graine 42) ; résultats dans `results/protocol_qr6/`, repris en section 16 de `REPORT.md`.
