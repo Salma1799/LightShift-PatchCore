@@ -113,6 +113,11 @@ python -m src.protocol.run_protocol --artifacts
 python -m src.protocol.analyze_protocol
 python -m src.protocol.ablations
 
+# Suivi MLflow : un run par méthode et par graine (réglages, métriques, figures, commit du calcul)
+pip install mlflow
+python -m src.protocol.mlflow_log                          # → mlruns/ (refait depuis results/ à chaque lancement)
+mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db   # http://localhost:5000
+
 # Application sur les modèles de l'étude
 MODEL_BACKEND=protocol MVTEC_ROOT=data/raw/mvtec_anomaly_detection python -m uvicorn app.api.main:app
 

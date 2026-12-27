@@ -123,6 +123,7 @@ python -m src.protocol.analyze_protocol                  # → results/protocol/
 python -m src.protocol.ablations                         # → results/protocol/ablations/ABLATIONS.md
 python -m src.protocol.ablations_summary                 # → résumé sur toutes les catégories (ABLATIONS_TOUTES_CATEGORIES.md)
 python -m src.protocol.reproduction                      # → GO/NO-GO 1 : Vanilla d'origine contre les valeurs publiées
+python -m src.protocol.mlflow_log                        # → suivi MLflow (mlruns/), puis mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
 ```
 
 Sorties : `scores.csv.gz` (un score par image, méthode et éclairage), `pixel_metrics.csv`,
