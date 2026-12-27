@@ -13,6 +13,7 @@ from collections import deque
 from pathlib import Path
 from typing import Optional
 
+import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -21,7 +22,7 @@ from app import config
 from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, DriftSeries, ErrorResponse,
                              HealthResponse, PredictResponse)
 from app.core.conformal import conformal_threshold, is_anomaly, min_calibration_size
-from app.core.imaging import InvalidImageError, decode_image, encode_png_base64, heatmap_overlay
+from app.core.imaging import InvalidImageError, contour_png, decode_image, encode_png_base64, heatmap_overlay
 from app.core import mvtec
 from app.core.lighting import apply_lighting_shift
 from app.core.thresholds import ThresholdStore
@@ -175,6 +176,19 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             draw_part(category, kind == "bad", seed + (5000 if kind == "calibration" else 0))))
         return Response(content=png, media_type="image/png",
                         headers={"X-Example-Source": "synthetic", "X-Example-Name": "", "X-Example-Defect": ""})
+
+    @api.get("/examples/{category}/contour", responses={200: {"content": {"image/png": {}}}, 404: {"model": ErrorResponse}})
+    def example_contour(category: str, name: str):
+        """Contour du vrai défaut d'une photo MVTec renvoyée par /examples (nom lu dans X-Example-Name),
+        en PNG transparent à superposer. Sert à voir si la carte de chaleur tombe au bon endroit."""
+        check_category(category)
+        path = mvtec.mask_for(category, name)
+        if path is None:
+            raise HTTPException(404, f"Pas de masque de défaut pour « {name} ».")
+        mask = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        if mask is None:
+            raise HTTPException(404, f"Masque illisible : {path.name}")
+        return Response(content=contour_png(mask), media_type="image/png")
 
     @api.get("/health", response_model=HealthResponse)
     def health():

@@ -16,6 +16,7 @@ Documentation interactive : `http://localhost:8000/docs` (générée automatique
 | `/drift` | POST | Vue de dérive : score d'une image sous les 16 conditions de lumière, pour les trois méthodes, chacune avec SA limite |
 | `/study` | GET | Résultats du protocole commun (`results/protocol/summary/study_summary.json`), 404 tant qu'ils n'existent pas |
 | `/examples/{category}` | GET | Pièce d'exemple pour la démo : vraie photo MVTec (si le vrai modèle et le dataset sont là) ou pièce dessinée. `kind=good|bad|calibration`, `seed`, `defect` (optionnel). En-têtes `X-Example-Source`, `X-Example-Name`, `X-Example-Defect` |
+| `/examples/{category}/contour` | GET | Contour du vrai défaut d'une photo MVTec défectueuse (`name` = valeur de `X-Example-Name`), en PNG transparent de la taille de la photo, tracé à partir du masque `ground_truth` de MVTec. 404 pour une pièce saine ou sans masque. L'interface le superpose à la photo et aux trois cartes de résultat (case « Vrai défaut ») |
 | `/metrics` | GET | Compteurs (analyses, décisions, latence moyenne, **p50 et p95**, seuils actuels) |
 
 Valeurs autorisées :

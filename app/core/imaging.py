@@ -46,3 +46,20 @@ def heatmap_overlay(rgb: np.ndarray, anomaly_map: np.ndarray, threshold: float =
     tint[:] = color
     out = rgb.astype(np.float32) * (1 - alpha) + tint * alpha
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def contour_png(mask: np.ndarray) -> bytes:
+    """PNG transparent de même taille que le masque, avec seulement le contour du vrai défaut :
+    un trait cyan bordé de sombre, lisible sur la photo comme sur la carte de chaleur."""
+    m = (np.asarray(mask) > 127).astype(np.uint8)
+    h, w = m.shape[:2]
+    contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    out = np.zeros((h, w, 4), np.uint8)
+    t = max(2, round(max(h, w) / 170))
+    cv2.drawContours(out, contours, -1, (20, 20, 20, 230), t + max(2, t // 2) * 2, cv2.LINE_AA)
+    cv2.drawContours(out, contours, -1, (255, 229, 0, 255), t, cv2.LINE_AA)       # BGRA : cyan
+    ok, buf = cv2.imencode(".png", out)
+    if not ok:
+        raise ValueError("Encodage PNG impossible")
+    return buf.tobytes()
+
