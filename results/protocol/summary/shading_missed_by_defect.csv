@@ -1,0 +1,253 @@
+method,category,defect_type,defects,missed,recall
+B1,carpet,color,117,0,1.0
+B1,carpet,cut,108,0,1.0
+B1,carpet,hole,108,0,1.0
+B1,carpet,metal_contamination,108,0,1.0
+B1,carpet,thread,117,0,1.0
+B1,metal_nut,bent,153,0,1.0
+B1,metal_nut,color,135,1,0.9925925925925926
+B1,metal_nut,flip,144,0,1.0
+B1,metal_nut,scratch,144,0,1.0
+B1,screw,manipulated_front,153,36,0.7647058823529411
+B1,screw,scratch_head,153,26,0.8300653594771241
+B1,screw,scratch_neck,153,8,0.9477124183006536
+B1,screw,thread_side,144,56,0.6111111111111112
+B1,screw,thread_top,144,4,0.9722222222222222
+B1,transistor,bent_lead,63,0,1.0
+B1,transistor,cut_lead,63,0,1.0
+B1,transistor,damaged_case,63,0,1.0
+B1,transistor,misplaced,63,1,0.9841269841269842
+B1+B2-CORAL,carpet,color,117,0,1.0
+B1+B2-CORAL,carpet,cut,108,0,1.0
+B1+B2-CORAL,carpet,hole,108,0,1.0
+B1+B2-CORAL,carpet,metal_contamination,108,1,0.9907407407407407
+B1+B2-CORAL,carpet,thread,117,0,1.0
+B1+B2-CORAL,metal_nut,bent,153,0,1.0
+B1+B2-CORAL,metal_nut,color,135,0,1.0
+B1+B2-CORAL,metal_nut,flip,144,0,1.0
+B1+B2-CORAL,metal_nut,scratch,144,0,1.0
+B1+B2-CORAL,screw,manipulated_front,153,36,0.7647058823529411
+B1+B2-CORAL,screw,scratch_head,153,14,0.9084967320261438
+B1+B2-CORAL,screw,scratch_neck,153,1,0.9934640522875817
+B1+B2-CORAL,screw,thread_side,144,39,0.7291666666666667
+B1+B2-CORAL,screw,thread_top,144,2,0.9861111111111112
+B1+B2-CORAL,transistor,bent_lead,63,0,1.0
+B1+B2-CORAL,transistor,cut_lead,63,0,1.0
+B1+B2-CORAL,transistor,damaged_case,63,0,1.0
+B1+B2-CORAL,transistor,misplaced,63,0,1.0
+B1+B2-CORAL+B3,carpet,color,117,0,1.0
+B1+B2-CORAL+B3,carpet,cut,108,0,1.0
+B1+B2-CORAL+B3,carpet,hole,108,0,1.0
+B1+B2-CORAL+B3,carpet,metal_contamination,108,1,0.9907407407407407
+B1+B2-CORAL+B3,carpet,thread,117,0,1.0
+B1+B2-CORAL+B3,metal_nut,bent,153,0,1.0
+B1+B2-CORAL+B3,metal_nut,color,135,1,0.9925925925925926
+B1+B2-CORAL+B3,metal_nut,flip,144,0,1.0
+B1+B2-CORAL+B3,metal_nut,scratch,144,1,0.9930555555555556
+B1+B2-CORAL+B3,screw,manipulated_front,153,50,0.673202614379085
+B1+B2-CORAL+B3,screw,scratch_head,153,36,0.7647058823529411
+B1+B2-CORAL+B3,screw,scratch_neck,153,11,0.9281045751633987
+B1+B2-CORAL+B3,screw,thread_side,144,74,0.48611111111111116
+B1+B2-CORAL+B3,screw,thread_top,144,7,0.9513888888888888
+B1+B2-CORAL+B3,transistor,bent_lead,63,0,1.0
+B1+B2-CORAL+B3,transistor,cut_lead,63,0,1.0
+B1+B2-CORAL+B3,transistor,damaged_case,63,0,1.0
+B1+B2-CORAL+B3,transistor,misplaced,63,0,1.0
+B1+B3,carpet,color,117,0,1.0
+B1+B3,carpet,cut,108,0,1.0
+B1+B3,carpet,hole,108,0,1.0
+B1+B3,carpet,metal_contamination,108,2,0.9814814814814815
+B1+B3,carpet,thread,117,0,1.0
+B1+B3,metal_nut,bent,153,0,1.0
+B1+B3,metal_nut,color,135,0,1.0
+B1+B3,metal_nut,flip,144,0,1.0
+B1+B3,metal_nut,scratch,144,0,1.0
+B1+B3,screw,manipulated_front,153,40,0.738562091503268
+B1+B3,screw,scratch_head,153,31,0.7973856209150327
+B1+B3,screw,scratch_neck,153,8,0.9477124183006536
+B1+B3,screw,thread_side,144,55,0.6180555555555556
+B1+B3,screw,thread_top,144,5,0.9652777777777778
+B1+B3,transistor,bent_lead,63,0,1.0
+B1+B3,transistor,cut_lead,63,0,1.0
+B1+B3,transistor,damaged_case,63,0,1.0
+B1+B3,transistor,misplaced,63,0,1.0
+B2-AdaBN,carpet,color,117,0,1.0
+B2-AdaBN,carpet,cut,108,0,1.0
+B2-AdaBN,carpet,hole,108,0,1.0
+B2-AdaBN,carpet,metal_contamination,108,0,1.0
+B2-AdaBN,carpet,thread,117,0,1.0
+B2-AdaBN,metal_nut,bent,153,9,0.9411764705882353
+B2-AdaBN,metal_nut,color,135,1,0.9925925925925926
+B2-AdaBN,metal_nut,flip,144,0,1.0
+B2-AdaBN,metal_nut,scratch,144,13,0.9097222222222222
+B2-AdaBN,screw,manipulated_front,153,45,0.7058823529411764
+B2-AdaBN,screw,scratch_head,153,15,0.9019607843137255
+B2-AdaBN,screw,scratch_neck,153,4,0.9738562091503268
+B2-AdaBN,screw,thread_side,144,58,0.5972222222222222
+B2-AdaBN,screw,thread_top,144,2,0.9861111111111112
+B2-AdaBN,transistor,bent_lead,63,6,0.9047619047619048
+B2-AdaBN,transistor,cut_lead,63,9,0.8571428571428572
+B2-AdaBN,transistor,damaged_case,63,4,0.9365079365079365
+B2-AdaBN,transistor,misplaced,63,3,0.9523809523809523
+B2-AdaBN+B3,carpet,color,117,0,1.0
+B2-AdaBN+B3,carpet,cut,108,0,1.0
+B2-AdaBN+B3,carpet,hole,108,0,1.0
+B2-AdaBN+B3,carpet,metal_contamination,108,9,0.9166666666666666
+B2-AdaBN+B3,carpet,thread,117,3,0.9743589743589743
+B2-AdaBN+B3,metal_nut,bent,153,10,0.934640522875817
+B2-AdaBN+B3,metal_nut,color,135,9,0.9333333333333333
+B2-AdaBN+B3,metal_nut,flip,144,0,1.0
+B2-AdaBN+B3,metal_nut,scratch,144,16,0.8888888888888888
+B2-AdaBN+B3,screw,manipulated_front,153,103,0.326797385620915
+B2-AdaBN+B3,screw,scratch_head,153,56,0.6339869281045751
+B2-AdaBN+B3,screw,scratch_neck,153,35,0.7712418300653595
+B2-AdaBN+B3,screw,thread_side,144,105,0.27083333333333337
+B2-AdaBN+B3,screw,thread_top,144,17,0.8819444444444444
+B2-AdaBN+B3,transistor,bent_lead,63,4,0.9365079365079365
+B2-AdaBN+B3,transistor,cut_lead,63,2,0.9682539682539683
+B2-AdaBN+B3,transistor,damaged_case,63,4,0.9365079365079365
+B2-AdaBN+B3,transistor,misplaced,63,1,0.9841269841269842
+B2-CORAL,carpet,color,117,0,1.0
+B2-CORAL,carpet,cut,108,0,1.0
+B2-CORAL,carpet,hole,108,0,1.0
+B2-CORAL,carpet,metal_contamination,108,2,0.9814814814814815
+B2-CORAL,carpet,thread,117,0,1.0
+B2-CORAL,metal_nut,bent,153,0,1.0
+B2-CORAL,metal_nut,color,135,0,1.0
+B2-CORAL,metal_nut,flip,144,0,1.0
+B2-CORAL,metal_nut,scratch,144,0,1.0
+B2-CORAL,screw,manipulated_front,153,26,0.8300653594771241
+B2-CORAL,screw,scratch_head,153,5,0.9673202614379085
+B2-CORAL,screw,scratch_neck,153,3,0.9803921568627451
+B2-CORAL,screw,thread_side,144,23,0.8402777777777778
+B2-CORAL,screw,thread_top,144,1,0.9930555555555556
+B2-CORAL,transistor,bent_lead,63,0,1.0
+B2-CORAL,transistor,cut_lead,63,0,1.0
+B2-CORAL,transistor,damaged_case,63,0,1.0
+B2-CORAL,transistor,misplaced,63,0,1.0
+B2-CORAL+B3,carpet,color,117,0,1.0
+B2-CORAL+B3,carpet,cut,108,0,1.0
+B2-CORAL+B3,carpet,hole,108,0,1.0
+B2-CORAL+B3,carpet,metal_contamination,108,2,0.9814814814814815
+B2-CORAL+B3,carpet,thread,117,0,1.0
+B2-CORAL+B3,metal_nut,bent,153,0,1.0
+B2-CORAL+B3,metal_nut,color,135,1,0.9925925925925926
+B2-CORAL+B3,metal_nut,flip,144,0,1.0
+B2-CORAL+B3,metal_nut,scratch,144,2,0.9861111111111112
+B2-CORAL+B3,screw,manipulated_front,153,61,0.6013071895424836
+B2-CORAL+B3,screw,scratch_head,153,34,0.7777777777777778
+B2-CORAL+B3,screw,scratch_neck,153,10,0.934640522875817
+B2-CORAL+B3,screw,thread_side,144,82,0.4305555555555556
+B2-CORAL+B3,screw,thread_top,144,6,0.9583333333333334
+B2-CORAL+B3,transistor,bent_lead,63,0,1.0
+B2-CORAL+B3,transistor,cut_lead,63,0,1.0
+B2-CORAL+B3,transistor,damaged_case,63,0,1.0
+B2-CORAL+B3,transistor,misplaced,63,0,1.0
+B2-Flat-field,carpet,color,117,0,1.0
+B2-Flat-field,carpet,cut,108,0,1.0
+B2-Flat-field,carpet,hole,108,0,1.0
+B2-Flat-field,carpet,metal_contamination,108,0,1.0
+B2-Flat-field,carpet,thread,117,0,1.0
+B2-Flat-field,metal_nut,bent,153,0,1.0
+B2-Flat-field,metal_nut,color,135,0,1.0
+B2-Flat-field,metal_nut,flip,144,0,1.0
+B2-Flat-field,metal_nut,scratch,144,0,1.0
+B2-Flat-field,screw,manipulated_front,153,26,0.8300653594771241
+B2-Flat-field,screw,scratch_head,153,10,0.934640522875817
+B2-Flat-field,screw,scratch_neck,153,1,0.9934640522875817
+B2-Flat-field,screw,thread_side,144,19,0.8680555555555556
+B2-Flat-field,screw,thread_top,144,2,0.9861111111111112
+B2-Flat-field,transistor,bent_lead,63,0,1.0
+B2-Flat-field,transistor,cut_lead,63,0,1.0
+B2-Flat-field,transistor,damaged_case,63,0,1.0
+B2-Flat-field,transistor,misplaced,63,4,0.9365079365079365
+B2-Flat-field+B3,carpet,color,117,0,1.0
+B2-Flat-field+B3,carpet,cut,108,0,1.0
+B2-Flat-field+B3,carpet,hole,108,0,1.0
+B2-Flat-field+B3,carpet,metal_contamination,108,3,0.9722222222222222
+B2-Flat-field+B3,carpet,thread,117,0,1.0
+B2-Flat-field+B3,metal_nut,bent,153,0,1.0
+B2-Flat-field+B3,metal_nut,color,135,0,1.0
+B2-Flat-field+B3,metal_nut,flip,144,0,1.0
+B2-Flat-field+B3,metal_nut,scratch,144,0,1.0
+B2-Flat-field+B3,screw,manipulated_front,153,43,0.7189542483660131
+B2-Flat-field+B3,screw,scratch_head,153,29,0.8104575163398693
+B2-Flat-field+B3,screw,scratch_neck,153,5,0.9673202614379085
+B2-Flat-field+B3,screw,thread_side,144,40,0.7222222222222222
+B2-Flat-field+B3,screw,thread_top,144,3,0.9791666666666666
+B2-Flat-field+B3,transistor,bent_lead,63,0,1.0
+B2-Flat-field+B3,transistor,cut_lead,63,0,1.0
+B2-Flat-field+B3,transistor,damaged_case,63,0,1.0
+B2-Flat-field+B3,transistor,misplaced,63,4,0.9365079365079365
+B2-Instance Norm,carpet,color,117,0,1.0
+B2-Instance Norm,carpet,cut,108,0,1.0
+B2-Instance Norm,carpet,hole,108,0,1.0
+B2-Instance Norm,carpet,metal_contamination,108,0,1.0
+B2-Instance Norm,carpet,thread,117,1,0.9914529914529915
+B2-Instance Norm,metal_nut,bent,153,0,1.0
+B2-Instance Norm,metal_nut,color,135,0,1.0
+B2-Instance Norm,metal_nut,flip,144,0,1.0
+B2-Instance Norm,metal_nut,scratch,144,0,1.0
+B2-Instance Norm,screw,manipulated_front,153,7,0.954248366013072
+B2-Instance Norm,screw,scratch_head,153,2,0.9869281045751634
+B2-Instance Norm,screw,scratch_neck,153,1,0.9934640522875817
+B2-Instance Norm,screw,thread_side,144,9,0.9375
+B2-Instance Norm,screw,thread_top,144,0,1.0
+B2-Instance Norm,transistor,bent_lead,63,1,0.9841269841269842
+B2-Instance Norm,transistor,cut_lead,63,0,1.0
+B2-Instance Norm,transistor,damaged_case,63,0,1.0
+B2-Instance Norm,transistor,misplaced,63,1,0.9841269841269842
+B2-Instance Norm+B3,carpet,color,117,0,1.0
+B2-Instance Norm+B3,carpet,cut,108,0,1.0
+B2-Instance Norm+B3,carpet,hole,108,0,1.0
+B2-Instance Norm+B3,carpet,metal_contamination,108,2,0.9814814814814815
+B2-Instance Norm+B3,carpet,thread,117,3,0.9743589743589743
+B2-Instance Norm+B3,metal_nut,bent,153,0,1.0
+B2-Instance Norm+B3,metal_nut,color,135,0,1.0
+B2-Instance Norm+B3,metal_nut,flip,144,0,1.0
+B2-Instance Norm+B3,metal_nut,scratch,144,0,1.0
+B2-Instance Norm+B3,screw,manipulated_front,153,47,0.6928104575163399
+B2-Instance Norm+B3,screw,scratch_head,153,10,0.934640522875817
+B2-Instance Norm+B3,screw,scratch_neck,153,10,0.934640522875817
+B2-Instance Norm+B3,screw,thread_side,144,59,0.5902777777777778
+B2-Instance Norm+B3,screw,thread_top,144,9,0.9375
+B2-Instance Norm+B3,transistor,bent_lead,63,2,0.9682539682539683
+B2-Instance Norm+B3,transistor,cut_lead,63,0,1.0
+B2-Instance Norm+B3,transistor,damaged_case,63,0,1.0
+B2-Instance Norm+B3,transistor,misplaced,63,1,0.9841269841269842
+B3,carpet,color,117,0,1.0
+B3,carpet,cut,108,0,1.0
+B3,carpet,hole,108,0,1.0
+B3,carpet,metal_contamination,108,4,0.962962962962963
+B3,carpet,thread,117,1,0.9914529914529915
+B3,metal_nut,bent,153,0,1.0
+B3,metal_nut,color,135,0,1.0
+B3,metal_nut,flip,144,0,1.0
+B3,metal_nut,scratch,144,0,1.0
+B3,screw,manipulated_front,153,52,0.6601307189542484
+B3,screw,scratch_head,153,55,0.6405228758169934
+B3,screw,scratch_neck,153,14,0.9084967320261438
+B3,screw,thread_side,144,60,0.5833333333333333
+B3,screw,thread_top,144,20,0.8611111111111112
+B3,transistor,bent_lead,63,0,1.0
+B3,transistor,cut_lead,63,0,1.0
+B3,transistor,damaged_case,63,0,1.0
+B3,transistor,misplaced,63,0,1.0
+Vanilla,carpet,color,117,0,1.0
+Vanilla,carpet,cut,108,0,1.0
+Vanilla,carpet,hole,108,0,1.0
+Vanilla,carpet,metal_contamination,108,0,1.0
+Vanilla,carpet,thread,117,0,1.0
+Vanilla,metal_nut,bent,153,0,1.0
+Vanilla,metal_nut,color,135,0,1.0
+Vanilla,metal_nut,flip,144,0,1.0
+Vanilla,metal_nut,scratch,144,0,1.0
+Vanilla,screw,manipulated_front,153,15,0.9019607843137255
+Vanilla,screw,scratch_head,153,6,0.9607843137254902
+Vanilla,screw,scratch_neck,153,2,0.9869281045751634
+Vanilla,screw,thread_side,144,15,0.8958333333333334
+Vanilla,screw,thread_top,144,0,1.0
+Vanilla,transistor,bent_lead,63,0,1.0
+Vanilla,transistor,cut_lead,63,0,1.0
+Vanilla,transistor,damaged_case,63,0,1.0
+Vanilla,transistor,misplaced,63,0,1.0

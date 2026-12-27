@@ -4,8 +4,21 @@ Chaque remarque du tableau d'évaluation, ce qui a été changé, et où le vér
 Les chiffres finaux viennent de `results/protocol/summary/REPORT.md`, produit par le notebook
 `notebooks/protocole_kaggle.ipynb` ; ce document ne contient aucun résultat inventé.
 
-> **Statut** : protocole, code, tests et interface prêts. Les résultats chiffrés sur MVTec AD
-> seront ajoutés après l'exécution du notebook sur GPU (Colab ou Kaggle).
+> **Statut** : expériences terminées sur Kaggle (GPU Tesla T4, commit `d3cd892`) : 3 graines
+> (42, 123, 456), 4 catégories, 15 éclairages, ablations sur les 4 catégories. Résultats dans
+> `results/protocol/` ; analyse complète : `results/protocol/summary/REPORT.md`.
+
+## Ce que donnent les expériences (test, éclairages modifiés, 3 graines)
+
+| Méthode | Rappel | FPR | F1 |
+|---|---|---|---|
+| Vanilla | 0,989 | 0,562 | 0,881 |
+| B3 | 0,927 | 0,226 | 0,910 |
+| B2-Instance Norm + B3 (retenue sur la validation) | 0,931 | 0,093 | 0,936 |
+
+Gain de la méthode retenue sur B3 : ΔF1 = +0,026, intervalle apparié à 95 % [0,022 ; 0,030].
+Les résultats défavorables (AdaBN, Flat-field, `transistor` sous gamma, rayures de `screw` sous ombrage,
+limite de B3 quand la lumière continue de dériver) sont dans `REPORT.md`.
 
 ## Remarques sur la version rendue
 
@@ -25,7 +38,7 @@ avant l'augmentation.** Fait : `bank` / `adapt` / `calibration` (depuis `train/g
 `validation` / `test` (depuis `test`, stratifié par défaut), par image d'origine, avant toute
 transformation, pour chaque graine, avec manifeste et empreintes. Voir `docs/PROTOCOLE.md` §1.
 
-**2. Réévaluer Vanilla, B3, B2 et B2+B3 avec un protocole commun.** Fait dans le code, avec B1 en plus : un seul
+**2. Réévaluer Vanilla, B3, B2 et B2+B3 avec un protocole commun.** Fait, avec B1 en plus : un seul
 extracteur (WRN50-2, 256 px), un seul calcul de limite, une seule fonction de métriques, les
 mêmes images pour toutes les méthodes. B2 est décliné en Instance Norm, AdaBN, CORAL et
 Flat-field, chacun avec et sans B3. Deux corrections par rapport à la première version de B2 :
