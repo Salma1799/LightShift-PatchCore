@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, Response
 from app import config
 from app.api.schemas import (CalibrateResponse, DriftPoint, DriftResponse, DriftSeries, ErrorResponse,
                              HealthResponse, PredictResponse)
-from app.core.conformal import conformal_threshold, is_anomaly, min_calibration_size
+from app.core.conformal import conformal_rank, conformal_threshold, is_anomaly, min_calibration_size
 from app.core.imaging import InvalidImageError, contour_png, decode_image, encode_png_base64, heatmap_overlay
 from app.core import mvtec, study_files
 from app.core.lighting import apply_lighting_shift
@@ -304,6 +304,7 @@ def create_app(backend: Optional[str] = None, state_dir: Optional[Path] = None) 
             category=category, method=method, n_images=len(scores), alpha=alpha,
             new_threshold=round(new_threshold, 6), previous_threshold=round(previous, 6),
             scores_min=round(min(scores), 6), scores_max=round(max(scores), 6),
+            scores=[round(x, 6) for x in sorted(scores)], rank=conformal_rank(len(scores), alpha),
             calibrated_at=entry["calibrated_at"],
             note=("Garantie : FPR <= alpha en moyenne si les futures images normales viennent du même "
                   "éclairage que ces images. Aucune garantie sur le rappel des défauts."),

@@ -31,6 +31,8 @@ class CalibrateResponse(BaseModel):
     previous_threshold: float
     scores_min: float
     scores_max: float
+    scores: list[float] = []          # scores des images de calibration, triés (aperçu de la règle conforme)
+    rank: int = 0                     # k = ceil((n + 1)(1 - alpha)) : la limite est le k-ième plus petit score
     calibrated_at: str
     note: str
 

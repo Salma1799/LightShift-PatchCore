@@ -328,6 +328,15 @@
   .before-after b { font-size: 1.6rem; font-variation-settings: "wdth" 115; }
   .before-after s { color: var(--ink-soft); font-size: 1.1rem; }
 
+  /* ---------------------------------------------------------------- règle conforme (B3) */
+  .rule { margin: 18px 0 0; }
+  .rule figcaption { font-size: .92rem; color: var(--ink); margin-bottom: 8px; line-height: 1.45; }
+  .rule figcaption b { font-variant-numeric: tabular-nums; }
+  .rule svg { width: 100%; height: auto; display: block; }
+  .rule-legend { margin: 6px 0 0; font-size: .82rem; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rule-legend .k-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--lamp); display: inline-block; box-shadow: 0 0 0 2px var(--ink) inset; }
+  .rule-legend .red-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fail); display: inline-block; margin-left: 10px; }
+
   /* ---------------------------------------------------------------- historique */
   .history { margin-top: 40px; }
   .history-list { display: flex; gap: 12px; overflow-x: auto; padding: 12px 2px 6px; list-style: none; margin: 0; }
@@ -564,6 +573,11 @@
       </div>
       <div class="before-after" id="beforeAfter" hidden><s id="baBefore"></s><span aria-hidden="true">devient</span><b id="baAfter"></b></div>
       <p class="result-line" id="recalResult" role="status"></p>
+      <figure class="rule" id="rule" hidden>
+        <figcaption id="ruleCaption"></figcaption>
+        <svg id="ruleSvg" role="img" aria-labelledby="ruleCaption" viewBox="0 0 640 150"></svg>
+        <p class="rule-legend"><span class="k-dot"></span> le score qui devient la limite <span class="red-dot"></span> au-dessus : fausses alertes tolérées</p>
+      </figure>
     </div>
   </section>
 
@@ -1119,6 +1133,7 @@
       $("beforeAfter").hidden = false;
       $("baBefore").textContent = `Limite ${fmt(r.previous_threshold)}`;
       $("baAfter").textContent = `Limite ${fmt(r.new_threshold)}`;
+      renderRule(r);
       out.className = "result-line ok";
       out.textContent = `Limite recalibrée à partir de ${r.n_images} pièces saines. Sous cette lumière, au plus ${Math.round(r.alpha * 100)}\u00a0% de fausses alertes en moyenne.`;
       if (state.driftFor) { state.driftFor = null; }
@@ -1129,9 +1144,48 @@
     } finally { btn.disabled = false; }
   }
 
+  // Aperçu de la règle conforme : les n scores triés, le k-ième devient la limite
+  function renderRule(r) {
+    const sc = r.scores || [];
+    if (!sc.length || !r.rank) { $("rule").hidden = true; return; }
+    const n = sc.length, k = r.rank, W = 640, H = 150, L = 44, R = 132, T = 12, B = 26;
+    const vals = [...sc, r.previous_threshold, r.new_threshold];
+    let lo = Math.min(...vals), hi = Math.max(...vals); const m = (hi - lo || 1) * 0.08; lo -= m; hi += m;
+    const x = (i) => L + (n === 1 ? 0.5 : i / (n - 1)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const ns = "http://www.w3.org/2000/svg", svg = $("ruleSvg"); svg.innerHTML = "";
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.removeAttribute("preserveAspectRatio");
+    const el = (tag, attrs, txt) => { const e = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([a, v]) => e.setAttribute(a, v)); if (txt) e.textContent = txt; svg.appendChild(e); return e; };
+    el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "#CBD3D8", "stroke-width": 1.5 });
+    el("text", { x: L, y: H - 8, "font-size": 11, fill: "#52616B" }, "la moins suspecte");
+    el("text", { x: W - R, y: H - 8, "font-size": 11, fill: "#52616B", "text-anchor": "end" }, "la plus suspecte");
+    const hline = (v, dash, color, label) => {
+      el("line", { x1: L, x2: W - R + 8, y1: y(v), y2: y(v), stroke: color, "stroke-width": dash ? 1.5 : 2, ...(dash ? { "stroke-dasharray": "5 4" } : {}) });
+      el("text", { x: W - R + 14, y: y(v) + 4, "font-size": 12, fill: color }, label);
+    };
+    if (Math.abs(y(r.previous_threshold) - y(r.new_threshold)) < 15)       // limites confondues : une seule étiquette
+      hline(r.new_threshold, false, "#1D2A33", `limite ${fmt(r.new_threshold)} (inchangée)`);
+    else {
+      hline(r.previous_threshold, true, "#52616B", `ancienne ${fmt(r.previous_threshold)}`);
+      hline(r.new_threshold, false, "#1D2A33", `nouvelle ${fmt(r.new_threshold)}`);
+    }
+    sc.forEach((v, i) => {
+      const isK = i === k - 1;
+      el("circle", { cx: x(i), cy: y(v), r: isK ? 7 : 4.5, fill: isK ? "#F2B33D" : (i >= k ? "#C8372D" : "#52616B"),
+        stroke: isK ? "#1D2A33" : "none", "stroke-width": isK ? 2 : 0 });
+    });
+    el("text", { x: x(k - 1), y: y(sc[k - 1]) - 12, "font-size": 12, "text-anchor": "middle", fill: "#1D2A33", "font-weight": 700 }, `${k}ᵉ`);
+    const above = n - k;
+    $("ruleCaption").innerHTML = `${n} pièces saines notées sous cette lumière, triées de la moins à la plus suspecte. ` +
+      `La règle conforme prend le <b>${k}ᵉ score</b> : k = ⌈(n + 1)(1 − α)⌉ = ⌈${n + 1} × ${fmt(1 - r.alpha, 2)}⌉ = ${k}. ` +
+      (above ? `${above > 1 ? `Les ${above} pièces` : "La pièce"} au-dessus (en rouge) ${above > 1 ? "seraient des fausses alertes" : "serait une fausse alerte"} : c'est la part tolérée.` : `Aucune pièce de calibration ne dépasse la limite.`);
+    const over = sc.filter((v) => v > r.previous_threshold).length;
+    if (over > n - k) $("ruleCaption").innerHTML += ` Avec l'ancienne limite, <b>${over} sur ${n}</b> auraient été rejetées à tort.`;
+    $("rule").hidden = false;
+  }
+
   async function resetCalibration() {
     const r = await api(`/calibrate/${state.category}?method=${state.method}`, { method: "DELETE" });
-    $("beforeAfter").hidden = true;
+    $("beforeAfter").hidden = true; $("rule").hidden = true;
     state.calibratedFor = null;
     state.driftFor = null;
     $("recalResult").className = "result-line";

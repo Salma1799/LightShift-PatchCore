@@ -121,6 +121,9 @@ def test_calibrate_updates_threshold(client):
     assert body["n_images"] == 20
     assert body["previous_threshold"] == 0.5
     assert body["scores_min"] <= body["new_threshold"] <= body["scores_max"]
+    # règle conforme montrée dans l'interface : la limite est le k-ième plus petit score, k = ceil(21 × 0,9) = 19
+    assert body["rank"] == 19 and len(body["scores"]) == 20 and body["scores"] == sorted(body["scores"])
+    assert body["scores"][body["rank"] - 1] == body["new_threshold"]
 
     pred = post_predict(client, normal_image()).json()
     assert pred["threshold_source"] == "calibrated"
