@@ -222,4 +222,4 @@ comparaison avec un autre type de modèle (EfficientAD, Reverse Distillation) ni
 
 ## Rapport
 
-L'article demandé par le sujet ([`docs/rapport/article_LightShift_PatchCore.pdf`](docs/rapport/article_LightShift_PatchCore.pdf), environ 8 pages) et le rapport détaillé (57 pages), avec leurs sources LaTeX, sont dans [`docs/rapport/`](docs/rapport/).
+L'article demandé par le sujet ([`docs/rapport/article_LightShift_PatchCore.pdf`](docs/rapport/article_LightShift_PatchCore.pdf), 7 pages en deux colonnes) et le rapport détaillé (57 pages), avec leurs sources LaTeX, sont dans [`docs/rapport/`](docs/rapport/).
