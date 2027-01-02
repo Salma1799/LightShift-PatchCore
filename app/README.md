@@ -27,9 +27,22 @@ Pièces saines sous la nouvelle lumière ──► /calibrate ──► nouvelle
 | ![Recalibration B3](../docs/images/03b-recalibration.jpg) | ![Résultats de l'étude](../docs/images/08-resultats-etude.jpg) |
 
 
-*Captures en mode démo (pièces dessinées, modèle de démonstration) : elles illustrent l'interface, pas des résultats expérimentaux.*
+*Captures prises avec les vrais modèles de l'étude (graine 42) sur de vraies photos du jeu de test MVTec AD, extraites de la
+[vidéo de démonstration](../docs/video/LightShift-PatchCore-demo-vrais-modeles.mp4).*
 
 ## Lancer en local
+
+**Avec les vrais modèles** (ce qui est montré dans les captures et la vidéo) : les artefacts du protocole dans
+`results/protocol/artifacts/seed_42/` (un lien vers le dossier suffit) et le dossier MVTec AD.
+
+```powershell
+python -m pip install -r requirements-app.txt -r requirements-protocol.txt
+$env:MODEL_BACKEND="protocol"
+$env:MVTEC_ROOT="C:\chemin\vers\mvtec_anomaly_detection"
+python -m uvicorn app.api.main:app --port 8005
+```
+
+L'indicateur en haut à droite affiche alors « Vrais modèles de l'étude ». Sans artefacts, l'application démarre quand même :
 
 ```powershell
 py -m venv .venv
@@ -95,7 +108,7 @@ python -m src.protocol.verify_app --data-root data/raw/mvtec_anomaly_detection
 python -m src.protocol.latency_cpu --data-root data/raw/mvtec_anomaly_detection   # latence sur processeur (QR5)
 ```
 
-## Le modèle de démonstration (`MODEL_BACKEND=mock`, par défaut)
+## Le modèle de démonstration (`MODEL_BACKEND=mock`, quand les vrais modèles ne sont pas là)
 
 C'est un **mini-PatchCore sans réseau de neurones** (`app/models/mock.py`). Il garde en mémoire des
 patchs de pièces d'exemple saines et compare chaque patch au plus proche voisin. Il reproduit donc

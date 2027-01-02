@@ -19,6 +19,13 @@ Le projet compare deux leviers et leur combinaison :
 
 ![Démo avec les vrais modèles : un écrou sain rejeté par le modèle d'origine sous lumière jaune, conforme avec B3 et LightShift](docs/images/demo.gif)
 
+🎥 **Démo de l'application avec les vrais modèles (5 min 40)** : [`docs/video/LightShift-PatchCore-demo-vrais-modeles.mp4`](docs/video/LightShift-PatchCore-demo-vrais-modeles.mp4).
+Écrou, vis et transistor sur de vraies photos MVTec AD : fausse alerte du modèle d'origine, correction par B3 et LightShift, vrais défauts,
+envoi d'une photo, recalibration, dérive, historique, surveillance et résultats. Enregistrée automatiquement par `scripts/enregistrer_demo.py`.
+
+✅ **L'application redonne les scores de l'étude** : `python -m src.protocol.verify_app` envoie de vraies photos à l'API et compare avec le
+protocole ; 144 analyses sur 144 identiques (écrou, vis, transistor), écart relatif maximal 9,1 × 10⁻⁶.
+
 🎬 **Vidéo explicative (3 min)** : [`docs/video/LightShift-PatchCore-explication.mp4`](docs/video/LightShift-PatchCore-explication.mp4),
 le projet de la chaîne d'usine jusqu'aux métriques.
 
@@ -115,9 +122,14 @@ luminosité ; `screw` est la catégorie la plus touchée. Détails dans [`docs/B
 ## Lancer
 
 ```bash
-# Application, mode démo (aucun GPU, aucun dataset)
-pip install -r requirements-app.txt
-python -m uvicorn app.api.main:app          # http://localhost:8000
+# Application avec les vrais modèles (artefacts du protocole dans results/protocol/artifacts, processeur suffisant)
+pip install -r requirements-app.txt -r requirements-protocol.txt
+MODEL_BACKEND=protocol MVTEC_ROOT=data/raw/mvtec_anomaly_detection python -m uvicorn app.api.main:app   # http://localhost:8000
+python -m src.protocol.verify_app --data-root data/raw/mvtec_anomaly_detection     # mêmes scores que l'étude ?
+python scripts/enregistrer_demo.py --long --no-captions --url http://localhost:8000 # vidéo de démo + captures
+
+# Sans les artefacts ni le dataset, la même application démarre en mode démonstration (pièces dessinées)
+python -m uvicorn app.api.main:app
 
 # Protocole commun (GPU conseillé ; le notebook Kaggle fait tout)
 pip install -r requirements-protocol.txt
