@@ -297,7 +297,8 @@ Code & Dépôt GitHub (\texttt{src/protocol/}, \texttt{app/}) \\
 Journal d'expériences & \texttt{docs/JOURNAL.md} et suivi MLflow \\
 Rapport & Ce document \\
 Dépôt reproductible & Partitions figées, notebooks Kaggle, Docker, \texttt{docs/REPRODUIRE.md} \\
-Démonstration & Application web (chapitre~\ref{sec:app}) \\
+Démonstration & Application web avec les vrais modèles (chapitre~\ref{sec:app}) et vidéo de 5 min 40 dans \texttt{docs/video/} \\
+Vérification application = étude & \texttt{src/protocol/verify\_app.py} : 144 analyses sur 144 identiques \\
 API FastAPI, application, Docker, tests, CI, MLflow & Chapitre~\ref{sec:app} \\
 \bottomrule
 \end{tabular}
@@ -683,8 +684,10 @@ pièces saines.
 \end{table}
 B2 et B3 ne coûtent presque rien à l'inférence (environ \RLatVan{} ms par image, p95 \RLatVanP{} ms). B1 garde exactement autant de
 patchs que Vanilla : même latence, mais une construction environ trois fois plus longue (\RFitBun{} s contre \RFitVan{} s), à faire une
-seule fois. Recalibrer B3 prend environ deux secondes par éclairage. Seul Flat-field ajoute un surcoût notable sans gain. La mesure sur
-processeur seul est prête (\texttt{src.protocol.latency\_cpu}) mais n'a pas encore été lancée.
+seule fois. Recalibrer B3 prend environ deux secondes par éclairage. Seul Flat-field ajoute un surcoût notable sans gain. Sur processeur seul, l'application avec les vrais modèles, lancée sur un
+ordinateur portable sans carte graphique, répond en 553 ms médian par analyse (p95 : 688 ms, sur 510 analyses de la démonstration,
+envoi de l'image, changement de lumière et carte de chaleur compris) : c'est compatible avec un contrôle en ligne à la cadence d'une
+pièce par seconde. La mesure détaillée par variante (\texttt{src.protocol.latency\_cpu}) reste à lancer.
 
 \subsection{QR6 : anomalies logiques et résultats défavorables}
 Nous prédisions (H9) que les anomalies logiques (pièce intacte mais retournée ou mal placée) seraient plus mal détectées. C'est
@@ -1012,15 +1015,20 @@ données (\texttt{docs/DONNEES.md}) décrit les comptes, les types de défauts e
 \end{itemize}
 
 \section{Scénario de démonstration}
+La vidéo de démonstration dure 5 min 40 et utilise les vrais modèles. Elle est enregistrée automatiquement, sans
+intervention, par le script \texttt{scripts/enregistrer\_demo.py} (option \texttt{--long}), et se trouve dans \texttt{docs/video/}.
+Elle suit ce scénario :
 \begin{enumerate}
-\item Pièce saine sous la lumière d'origine : « Conforme ».
-\item Même pièce sous lumière jaune : le modèle d'origine déclenche une fausse alerte.
-\item Les trois méthodes sur la même pièce : B3 et LightShift recalculent la limite pour cette lumière.
-\item Recalibrer avec 20 pièces saines : la limite bouge, la pièce redevient conforme.
-\item Pièce abîmée sous la même lumière : le défaut est toujours détecté.
-\item Vue de dérive, puis historique : le modèle d'origine accumule les fausses alertes, LightShift non.
-\item Onglet « Surveillance » : nombre d'analyses, temps de réponse et limites actives, en direct.
-\item Onglet « Résultats de l'étude » : les vrais chiffres, y compris le résultat défavorable sur MVTec AD 2.
+\item Écrou sain sous la lumière d'origine : « Conforme » ; détails techniques (score, limite, source de la limite, temps).
+\item Même pièce sous lumière jaune, d'intensité légère à forte : le modèle d'origine déclenche une fausse alerte ; B3 et LightShift la
+      déclarent conforme ; curseur avant/après et les trois méthodes côte à côte.
+\item Écrou abîmé sous la même lumière : le défaut est détecté, les zones rouges recouvrent le contour du vrai défaut.
+\item Vis : une ombre sur le côté trompe le modèle d'origine, LightShift corrige ; pièce abîmée ; envoi d'une photo depuis le PC.
+\item Transistor : fausse alerte corrigée, pièces abîmées détectées.
+\item Recalibration B3 avec 11 pièces saines : la limite passe de 2,12 à 2,49 et la pièce saine redevient conforme ; retour à la
+      limite d'origine.
+\item Dérive des scores sous les 15 lumières (écrou, puis vis), historique avec export CSV, surveillance du service.
+\item Onglet « Résultats de l'étude » : les vrais chiffres, y compris les résultats défavorables et la vérification 144/144.
 \end{enumerate}
 
 
