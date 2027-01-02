@@ -27,6 +27,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 W, H = 1440, 900
+CARDS = True
+CAPTIONS = True
 
 OVERLAY_JS = """
 () => {
@@ -58,11 +60,25 @@ OVERLAY_JS = """
 class Demo:
     def __init__(self, page, out: Path):
         self.page, self.out, self.t0, self.steps = page, out, time.time(), []
+        self.pending = 0
+        page.on("request", self._req)
+        page.on("requestfinished", self._done)
+        page.on("requestfailed", self._done)
+
+    def _req(self, r):
+        if r.resource_type in ("fetch", "xhr"):
+            self.pending += 1
+
+    def _done(self, r):
+        if r.resource_type in ("fetch", "xhr"):
+            self.pending = max(0, self.pending - 1)
 
     def setup(self):
         self.page.evaluate(OVERLAY_JS)
 
     def caption(self, html: str | None):
+        if not CAPTIONS:
+            html = None
         self.page.evaluate("""(h) => { const c = document.getElementById('demo-cap');
             if (h) { c.innerHTML = h; c.style.opacity = 1; } else { c.style.opacity = 0; } }""", html)
 
@@ -90,9 +106,17 @@ class Demo:
 
     def idle(self, timeout=300):
         """Attend que toutes les analyses en cours soient finies (vrais modèles sur CPU : parfois lent)."""
+        end = time.time() + timeout
+        self.page.wait_for_timeout(300)
+        quiet = 0.0
+        while time.time() < end:
+            busy = self.pending > 0 or self.page.evaluate(
+                "() => { const s = document.getElementById('stage'); return !!s && s.dataset.busy === 'true'; }")
+            quiet = 0.0 if busy else quiet + 0.2
+            if quiet >= 0.8:
+                break
+            self.page.wait_for_timeout(200)
         self.page.wait_for_timeout(400)
-        self.page.wait_for_load_state("networkidle", timeout=timeout * 1000)
-        self.page.wait_for_timeout(500)
 
     def shot(self, name: str, full=False):
         self.caption(None)
@@ -119,6 +143,8 @@ class Demo:
 
 def scenario(d: Demo):
     p = d.page
+    if not CARDS:
+        d.card = lambda *a, **k: None
     btn = lambda sel: p.locator(sel).first
     light = lambda label: p.locator("#lights button", has_text=label).first
 
@@ -247,6 +273,199 @@ def scenario(d: Demo):
     d.mark("fin")
 
 
+def scenario_long(d: Demo, photo: Path | None):
+    """Version longue : les trois pièces, les quatre cas, l'envoi d'une photo et toute l'interface."""
+    p = d.page
+    btn = lambda sel: p.locator(sel).first
+    light = lambda label: p.locator("#lights button", has_text=label).first
+    verdict = lambda: p.locator("#verdict").inner_text().lower()
+    if not CARDS:
+        d.card = lambda *a, **k: None
+
+    def cat(label):
+        d.click(btn(f'#categories button:has-text("{label}")'))
+
+    def method(m):
+        d.click(btn(f'#methods [data-method="{m}"]'))
+
+    def piece(kind):
+        d.click(btn(f'[data-example="{kind}"]:visible'))
+        d.pause(2.5)
+
+    def sev(n):
+        d.click(btn(f'#severity [data-sev="{n}"]'))
+        d.pause(1.5)
+
+    def top():
+        p.evaluate("() => window.scrollTo({ top: 0, behavior: 'smooth' })")
+        d.pause(1.2)
+
+    def details():
+        det = p.locator("#details")
+        if det.is_visible():
+            d.click(det.locator("summary"), wait=False)
+            d.pause(2.5)
+            d.click(det.locator("summary"), wait=False)
+
+    def fool(lights):
+        """Cherche une lumière qui trompe le modèle d'origine sur la pièce saine (tout est filmé)."""
+        for lab in lights:
+            d.click(light(lab)); sev(3)
+            top()
+            if "défaut" in verdict():
+                return lab
+        return lights[-1]
+
+    d.card("LightShift", ["Contrôle qualité qui ne se laisse pas tromper par la lumière",
+                          "PatchCore · MVTec AD · vrais modèles de l'étude"],
+           "Projet de Machine Learning, ENSA Berrechid · Équipe EQ09")
+    d.mark("intro")
+
+    # Présentation de l'interface
+    d.go("inspection")
+    for sel in ['.views a[data-view="recalibration"]', '.views a[data-view="etude"]', "#categories", ".status, #status, [id*=status]"]:
+        loc = p.locator(sel).first
+        if loc.count() and loc.is_visible():
+            d.point(loc); d.pause(0.6)
+    d.mark("presentation")
+
+    # ---- Écrou : les quatre cas ----
+    cat("Écrou"); method("baseline")
+    piece("good"); details()
+    d.mark("ecrou_saine_normale")
+    d.click(light("Lumière jaune"))
+    for n in (1, 2, 3):
+        sev(n); top()
+    d.mark("ecrou_saine_jaune_origine")
+    method("b3"); d.pause(2)
+    method("lightshift"); d.pause(2.5)
+    d.mark("ecrou_saine_jaune_lightshift")
+    d.click(btn("#compareBtn")); d.pause(1.5)
+    handle = p.locator("#cmpHandle")
+    if handle.is_visible():
+        box = handle.bounding_box()
+        if box:
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            for dx in (-170, 170, 0):
+                p.evaluate("([x, y]) => { const c = document.getElementById('demo-cursor'); c.style.left = x + 'px'; c.style.top = y + 'px'; }", [x + dx, y])
+                p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + dx, y, steps=25); p.mouse.up()
+                x += dx
+                d.pause(1.2)
+    d.click(btn("#compareBtn"), wait=False); d.pause(0.8)
+    p.locator("#duoTitle").scroll_into_view_if_needed(); d.pause(4)
+    d.shot("04-comparaison-cote-a-cote")
+    top()
+    piece("bad")
+    rng = p.locator("#overlayRange")
+    if rng.is_visible():
+        d.point(rng)
+        for v in (90, 20, 55):
+            rng.fill(str(v)); d.pause(1.0)
+    d.shot("01-defaut-detecte")
+    d.mark("ecrou_abimee_jaune")
+    d.click(light("Normale")); top(); d.pause(1.5)
+    d.mark("ecrou_abimee_normale")
+
+    # ---- Vis ----
+    cat("Vis"); method("baseline")
+    d.click(light("Normale")); piece("good")
+    d.mark("vis_saine_normale")
+    fool(["Ombre sur le côté", "Plus sombre", "Contraste faible", "Gamma modifié", "Lumière jaune"])
+    d.pause(1.5)
+    d.shot("02-fausse-alerte-lumiere")
+    d.mark("vis_fausse_alerte")
+    method("lightshift"); d.pause(2.5)
+    d.mark("vis_lightshift")
+    piece("bad")
+    d.mark("vis_abimee")
+    if photo and photo.exists():
+        d.point(p.locator("#fileInput").locator("xpath=.."))
+        p.locator("#fileInput").set_input_files(str(photo))
+        d.idle(); d.pause(3)
+        method("baseline"); d.pause(2)
+        method("lightshift"); d.pause(2)
+        d.mark("vis_photo_envoyee")
+
+    # ---- Transistor ----
+    cat("Transistor"); method("baseline")
+    d.click(light("Normale")); piece("good")
+    d.mark("transistor_saine_normale")
+    fool(["Plus sombre", "Ombre sur le côté", "Contraste faible", "Lumière jaune", "Gamma modifié"])
+    d.pause(1.5)
+    d.mark("transistor_fausse_alerte")
+    method("lightshift"); d.pause(2.5)
+    piece("bad"); d.pause(1)
+    piece("bad")
+    d.mark("transistor_abimee")
+
+    # ---- Recalibration (écrou, modèle d'origine) ----
+    cat("Écrou"); method("baseline")
+    d.click(light("Lumière jaune")); sev(3); piece("good"); top()
+    d.go("recalibration")
+    d.pause(1.5)
+    for a in ("0.05", "0.2", "0.1"):
+        d.click(btn(f'#alphas [data-alpha="{a}"]'), wait=False); d.pause(1.0)
+    d.click(btn("#recalBtn")); d.pause(3)
+    d.shot("03-recalibration")
+    d.mark("recalibration")
+    d.go("inspection")
+    piece("good"); top(); details()
+    d.shot("03-apres-recalibration")
+    d.mark("apres_recalibration")
+    d.go("recalibration")
+    d.click(btn("#resetBtn")); d.pause(2.5)
+    d.mark("retour_limite_origine")
+
+    # ---- Dérive des scores ----
+    d.go("derive")
+    d.click(btn("#driftBtn"), timeout=1200); d.pause(4)
+    d.shot("05-derive-des-scores")
+    tw = p.locator("#driftTableWrap")
+    if tw.is_visible():
+        d.click(tw.locator("summary"), wait=False); d.pause(3)
+        d.click(tw.locator("summary"), wait=False)
+    d.mark("derive_ecrou")
+    cat("Vis")
+    if p.locator("#driftBtn").is_visible():
+        d.click(btn("#driftBtn"), timeout=1200)
+    d.pause(4)
+    d.mark("derive_vis")
+
+    # ---- Historique, Surveillance ----
+    d.go("historique"); d.pause(3)
+    for sel in ("#histExport",):
+        loc = p.locator(sel)
+        if loc.count():
+            d.point(loc)
+            with p.expect_download(timeout=30_000):
+                loc.click()
+            d.pause(1)
+    p.mouse.wheel(0, 700); d.pause(3); p.mouse.wheel(0, -700); d.pause(1)
+    d.shot("06-historique")
+    d.mark("historique")
+    d.go("surveillance"); d.pause(6)
+    d.shot("07-surveillance")
+    d.mark("surveillance")
+
+    # ---- Résultats ----
+    d.go("etude"); d.pause(3)
+    d.shot("08-resultats-etude")
+    h = p.evaluate("() => document.documentElement.scrollHeight")
+    y = 0
+    while y < h:
+        y += 380
+        p.evaluate("(y) => window.scrollTo({ top: y, behavior: 'smooth' })", y)
+        d.pause(2.6)
+        h = p.evaluate("() => document.documentElement.scrollHeight")
+    d.pause(2)
+    d.mark("resultats")
+    top(); d.go("inspection")
+    d.card("LightShift", ["Fausses alertes sous lumière changée : 56 % → 9 %",
+                          "Rappel 93 % · F1 0,936 · écrou, vis, transistor"],
+           "github.com/WissalCHEIKH/LightShift-PatchCore", seconds=5)
+    d.mark("fin")
+
+
 def api(url: str, path: str, method="GET"):
     req = urllib.request.Request(url.rstrip("/") + path, method=method)
     with urllib.request.urlopen(req, timeout=600) as r:
@@ -259,8 +478,19 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("demo_enregistree"))
     ap.add_argument("--browser", default="msedge", help="msedge, chrome ou chromium")
     ap.add_argument("--executable", help="chemin d'un navigateur (facultatif)")
+    ap.add_argument("--size", default="1440x900", help="taille de la vidéo, par ex. 1280x720")
+    ap.add_argument("--no-captions", action="store_true", help="sans sous-titres")
+    ap.add_argument("--no-cards", action="store_true", help="sans écran de titre ni de fin")
+    ap.add_argument("--label", help="étiquette affichée en permanence dans un coin (facultatif)")
+    ap.add_argument("--example-seed", type=int, help="toujours la même pièce d'exemple (facultatif)")
+    ap.add_argument("--long", action="store_true", help="version longue : 3 pièces, 4 cas, toute l'interface")
+    ap.add_argument("--photo", type=Path, help="photo à envoyer depuis le PC dans la version longue (vis)")
     ap.add_argument("--allow-demo", action="store_true", help="accepter le modèle de démonstration (tests seulement)")
     a = ap.parse_args()
+    global W, H, CARDS, CAPTIONS
+    CAPTIONS = not a.no_captions
+    W, H = map(int, a.size.lower().split("x"))
+    CARDS = not a.no_cards
 
     try:
         h = api(a.url, "/health")
@@ -288,13 +518,19 @@ def main():
         warm = browser.new_page(viewport={"width": W, "height": H})
         warm.goto(a.url + "/#inspection")
         warm.wait_for_load_state("networkidle", timeout=600_000)
-        for ex in ("good", "bad"):
+        cats = ["Écrou", "Vis", "Transistor"] if a.long else ["Écrou"]
+        for c in cats:
+          warm.locator(f'#categories button:has-text("{c}")').first.click()
+          warm.wait_for_timeout(500)
+          for ex in ("good", "bad"):
             warm.locator(f'[data-example="{ex}"]:visible').first.click()
-            warm.wait_for_timeout(500)
-            warm.wait_for_load_state("networkidle", timeout=600_000)
+            warm.wait_for_timeout(800)
+            warm.wait_for_function("() => { const s = document.getElementById('stage'); const v = document.getElementById('verdict').textContent;"
+                                   " return s && s.dataset.busy !== 'true' && !/attente|Analyse/.test(v); }", timeout=900_000)
         warm.close()
         try:
-            api(a.url, "/calibrate/metal_nut?method=baseline", "DELETE")
+            for c in ("metal_nut", "screw", "transistor"):
+                api(a.url, f"/calibrate/{c}?method=baseline", "DELETE")
         except Exception:
             pass
         try:
@@ -306,13 +542,22 @@ def main():
         ctx = browser.new_context(viewport={"width": W, "height": H}, record_video_dir=str(out / "video"),
                                   record_video_size={"width": W, "height": H}, accept_downloads=True)
         page = ctx.new_page()
+        if a.example_seed is not None:
+            import re as _re
+            page.route("**/examples/**", lambda route: route.continue_(
+                url=_re.sub(r"seed=\d+", f"seed={a.example_seed}", route.request.url)))
         page.goto(a.url + "/#inspection")
         page.wait_for_load_state("networkidle", timeout=600_000)
         d = Demo(page, out)
         d.setup()
+        if a.label:
+            page.evaluate("""(t) => { const s = document.createElement('style'); s.textContent = '#banner{display:none!important}';
+                document.head.appendChild(s); const l = document.createElement('div'); l.textContent = t;
+                l.style.cssText = 'position:fixed;left:12px;bottom:14px;width:200px;z-index:99998;padding:8px 12px;border-radius:10px;line-height:1.35;background:#F2B33D;color:#16212A;font:700 14px system-ui';
+                document.body.appendChild(l); }""", a.label)
         d.t0 = time.time()
         try:
-            scenario(d)
+            scenario_long(d, a.photo) if a.long else scenario(d)
         finally:
             (out / "etapes.json").write_text(json.dumps(d.steps, ensure_ascii=False, indent=1), encoding="utf-8")
             video = page.video.path() if page.video else None
@@ -329,7 +574,7 @@ def main():
     try:
         import imageio_ffmpeg
         ff = imageio_ffmpeg.get_ffmpeg_exe()
-        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(webm), "-vf", "scale=1280:-2,fps=30",
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(webm), "-vf", f"scale={min(W, 1280)}:-2,fps=30",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p",
                         str(out / "demo_brute.mp4")], check=True)
         webm.unlink()

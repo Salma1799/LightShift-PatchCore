@@ -940,30 +940,41 @@ Résultats de l'étude & les résultats du protocole, lus dans les fichiers de r
 \end{tabular}
 \caption{Les six onglets de l'application.}
 \end{table}
-Les captures de ce chapitre sont faites en mode démonstration (pièces dessinées) : elles illustrent l'interface, pas des résultats
-expérimentaux. Avec les vrais modèles, les mêmes écrans affichent de vraies photos MVTec AD, avec le contour du vrai défaut, et
-l'indicateur en haut à droite affiche « Vrais modèles de l'étude ».
-\capture{vue_ensemble.png}{Vue d'ensemble : barre latérale des six onglets et onglet Inspection.}
+Toutes les captures de ce chapitre sont faites avec les vrais modèles de l'étude (graine 42) sur de vraies photos du jeu de test MVTec
+AD, chargées par l'application : l'indicateur en haut à droite affiche « Vrais modèles de l'étude ». Elles sont extraites de la vidéo de
+démonstration, enregistrée automatiquement par \texttt{scripts/enregistrer\_demo.py}.
 
 \section{Le banc d'inspection}
-\capture[0.8]{cabine_defaut.png}{Pièce abîmée sous la lumière d'origine : défaut détecté et zones suspectes en rouge.}
-\capture[0.8]{cabine_lumiere_jaune.png}{La même lumière jaune trompe le modèle d'origine : une pièce saine est rejetée ; le conseil
-explique que c'est la lumière qui le trompe.}
-\capture{trois_methodes.png}{Comparaison côte à côte demandée par le sujet : même photo, même lumière, modèle d'origine, B3 et
-LightShift.}
-\capture{derive.png}{Vue de dérive des scores : pour chacune des 15 lumières, score de chaque méthode rapporté à sa limite (au-dessus de
-×1, la pièce est signalée).}
-\capture[0.85]{recalibration.png}{Recalibration B3 : 20 pièces saines sous la nouvelle lumière, la règle conforme prend le 19\textsuperscript{e}
-score ; le graphique montre pourquoi la limite bouge.}
-\capture[0.8]{cabine_apres_recal.png}{Après recalibration, la même pièce saine redevient conforme.}
-\capture{historique.png}{Historique des inspections : verdict des trois méthodes, limite utilisée et heure de la recalibration ; erreurs
-comptées sur les pièces d'exemple ; export CSV.}
-\capture{surveillance.png}{Surveillance du service, mise à jour toutes les cinq secondes : modèle chargé, nombre d'analyses et de rejets,
-temps de réponse médian et p95, recalibrations, limite active de chaque méthode pour chaque pièce.}
+\capture{reel_fausse_alerte_vis.png}{Vis saine (\texttt{screw/test/good/039.png}) sous une ombre sur le côté : le modèle d'origine dépasse
+sa limite (score 2,05 pour une limite de 1,64) et rejette une pièce saine. L'interface explique que c'est la lumière qui le trompe.}
+\capture{reel_trois_methodes.png}{Comparaison côte à côte demandée par le sujet : écrou sain sous lumière jaune forte. Le modèle d'origine
+signale un défaut ; B3 et LightShift le déclarent conforme.}
+\capture{reel_defaut.png}{Écrou abîmé (\texttt{metal\_nut/test/scratch/021.png}) sous la même lumière jaune forte : LightShift détecte
+le défaut (score 20,54 pour une limite de 20,30). Les zones rouges recouvrent le vrai défaut, dont le contour blanc vient du masque MVTec.}
+\capture{reel_derive.png}{Dérive des scores d'un écrou sain sous les 15 lumières : au-dessus de ×1, la pièce est signalée. Le modèle d'origine
+dépasse sa limite en gamma et en lumière jaune ; B3 et LightShift restent sous la ligne.}
+
+\section{Recalibration avec peu d'images}
+\capture{reel_recalibration.png}{Recalibration B3 de l'écrou sous lumière jaune forte : 11 photos saines réservées à la calibration (jamais
+proposées à l'essai), α = 0,10. La règle conforme prend le 11\textsuperscript{e} score, $k = \lceil 12 \times 0{,}90 \rceil = 11$ : la
+limite passe de 2,12 à 2,49. Avec l'ancienne limite, les 11 pièces de calibration auraient été rejetées à tort.}
+\capture{reel_apres_recal.png}{Après recalibration, un écrou sain (\texttt{metal\_nut/test/good/009.png}) sous la même lumière redevient
+conforme avec le modèle d'origine : score 2,46 pour la limite recalibrée de 2,49.}
+
+\section{Historique et surveillance}
+\capture{reel_historique.png}{Historique de la démonstration : chaque pièce est analysée par les trois méthodes. Sur les pièces d'exemple,
+le modèle d'origine fait 15 fausses alertes sur 24 pièces saines, B3 et LightShift aucune ; LightShift manque 1 pièce abîmée sur 12.}
+\capture{reel_surveillance.png}{Surveillance du service avec les vrais modèles : 510 analyses sans erreur, temps de réponse médian de 553 ms
+et p95 de 688 ms sur processeur (sans carte graphique), limite active de chaque méthode pour chaque pièce.}
+
+\section{L'application redonne-t-elle les scores de l'étude ?}
+Le script \texttt{src/protocol/verify\_app.py} envoie à l'API de vraies photos MVTec AD (3 saines et 3 abîmées par pièce) et compare
+chaque score à celui calculé par le protocole. Sur l'écrou, la vis et le transistor, \textbf{144 analyses sur 144} donnent le même
+score, avec un écart relatif maximal de $9{,}1 \times 10^{-6}$ : l'application exécute bien les modèles évalués.
 
 \section{L'onglet « Résultats de l'étude »}
 L'interface affiche aussi les résultats du protocole, lus directement dans les fichiers de résultats (aucun chiffre écrit à la main).
-\capture{etude_gaufres.png}{« Sur 100 pièces, combien d'erreurs ? » : fausses alertes et défauts manqués du modèle d'origine, de B3 et
+\capture{reel_resultats.png}{« Sur 100 pièces, combien d'erreurs ? » : fausses alertes et défauts manqués du modèle d'origine, de B3 et
 de LightShift.}
 \capture{etude_gonogo.png}{Les jalons GO/NO-GO du sujet, calculés depuis les résultats.}
 \capture{etude_tests.png}{Tests appariés (Wilcoxon, correction de Holm) : le gain ne vient pas du hasard.}

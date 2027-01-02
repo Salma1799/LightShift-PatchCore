@@ -17,7 +17,7 @@ Le projet compare deux leviers et leur combinaison :
 - **B1** : construire la mémoire avec des images saines déjà éclairées de plusieurs façons, **à mémoire égale** ;
   seul et combiné avec B2 et B3.
 
-![Démo : une pièce saine déclenche une fausse alerte sous lumière jaune, puis passe après recalibration](docs/images/demo.gif)
+![Démo avec les vrais modèles : un écrou sain rejeté par le modèle d'origine sous lumière jaune, conforme avec B3 et LightShift](docs/images/demo.gif)
 
 🎬 **Vidéo explicative (3 min)** : [`docs/video/LightShift-PatchCore-explication.mp4`](docs/video/LightShift-PatchCore-explication.mp4),
 le projet de la chaîne d'usine jusqu'aux métriques.
@@ -163,6 +163,15 @@ lumières, et la section **« Ce que montre l'étude »** affiche les vrais rés
 | | |
 |---|---|
 | ![Les trois méthodes sur la même pièce](docs/images/04-comparaison-cote-a-cote.jpg) | ![Vue de dérive](docs/images/05-derive-des-scores.jpg) |
+
+| Historique des inspections | Surveillance du service |
+|---|---|
+| ![Historique des inspections](docs/images/06-historique.jpg) | ![Surveillance du service](docs/images/07-surveillance.jpg) |
+
+| Recalibration B3 (11 pièces saines) | Résultats de l'étude |
+|---|---|
+| ![Recalibration B3](docs/images/03b-recalibration.jpg) | ![Résultats de l'étude](docs/images/08-resultats-etude.jpg) |
+
 
 ## Organisation du dépôt
 

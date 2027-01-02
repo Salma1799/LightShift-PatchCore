@@ -1,6 +1,6 @@
 # Rapport du projet
 
-- `rapport_projet_LightShift_PatchCore.pdf` : rapport final (59 pages).
+- `rapport_projet_LightShift_PatchCore.pdf` : rapport final (57 pages).
 - `sources/` : sources LaTeX. Les tableaux et les chiffres sont générés depuis les fichiers de `results/` :
 
 ```bash
