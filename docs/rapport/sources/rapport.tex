@@ -480,7 +480,9 @@ test) : un gain éventuel ne peut donc pas venir d'une banque plus grande. B1 es
 \item \textbf{DUA}~\cite{dua}, méthode d'adaptation récente : statistiques de BatchNorm mises à jour image par image avec un moment
       décroissant $m_k = \max(0{,}005 ; 0{,}1 \times 0{,}94^k)$ et 16 copies augmentées par image.
 \item \textbf{STFPM}~\cite{stfpm}, modèle de nature différente : professeur et élève ResNet-18 (couches 1 à 3), SGD (pas 0,4), carte =
-      produit des cartes de chaque couche, score = maximum.
+      produit des cartes de chaque couche, score = maximum. Le sujet cite EfficientAD ou Reverse Distillation en exemple ; STFPM
+      appartient à la même famille professeur--élève que Reverse Distillation, s'entraîne en quelques minutes sur un GPU gratuit et
+      dispose d'une implémentation de référence, ce qui a guidé ce choix.
 \end{itemize}
 Les deux sont évalués sur la graine 42, avec les mêmes images et la même analyse que l'étude (chapitre~\ref{sec:extensions}).
 
@@ -1057,7 +1059,7 @@ qui exécute les modèles évalués.
 
 \section*{Perspectives}
 Normalisation \emph{locale} (par zone de l'image) plutôt que globale, pour les éclairages réels ; plus de catégories MVTec AD 2 et de
-graines ; corrections géométriques (recalage) pour la perspective ; adaptateur appris (B4) ;
+graines ; le jeu VisA (facultatif dans le sujet, non traité ici) pour tester la généralité sur d'autres industries ; corrections géométriques (recalage) pour la perspective ; adaptateur appris (B4) ;
 surveillance automatique de la dérive des scores des pièces saines pour déclencher la recalibration.
 
 \section*{Conclusion}
